@@ -160,6 +160,15 @@
                     <p class="text-xs text-slate-400">เลือกจำนวน Imposter ในรอบนี้ (ต้องน้อยกว่าจำนวนผู้เล่น)</p>
                 </div>
                 <div class="flex items-center gap-2">
+                    <label for="categorySelect" class="text-xs text-slate-300">หมวดหมู่:</label>
+                    <select id="categorySelect" onchange="updateCategorySetting(this.value)"
+                        class="bg-slate-900 border border-slate-600 text-cyan-400 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+                        <option value="random" selected>สุ่ม</option>
+                        <option value="สัตว์">สัตว์</option>
+                        <option value="ของใช้">ของใช้</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2">
                     <label for="imposterCountSelect" class="text-xs text-slate-300">จำนวน Imposter:</label>
                     <select id="imposterCountSelect" onchange="updateImposterCount(this.value)"
                         class="bg-slate-900 border border-slate-600 text-amber-400 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
@@ -545,6 +554,7 @@
                     status: 'lobby', // lobby | drawing | voting | result
                     players: [{ id: myId, name: myName, color: PLAYER_COLORS[0] }],
                     category: '',
+                    categorySetting: 'random',
                     word: '',
                     imposterWord: '',
                     imposterCount: 1,
@@ -602,6 +612,7 @@
                     { id: 'bot-1', name: 'บอททดสอบ 1', color: PLAYER_COLORS[1] }
                 ],
                 category: '',
+                categorySetting: 'random',
                 word: '',
                 imposterWord: '',
                 imposterCount: 1,
@@ -720,6 +731,13 @@
             broadcastState();
         };
 
+        window.updateCategorySetting = function(value) {
+            if (!isHost || !localRoomData) return;
+            const allowed = ['random', 'สัตว์', 'ของใช้'];
+            localRoomData.categorySetting = allowed.includes(value) ? value : 'random';
+            broadcastState();
+        };
+
         window.startGame = function() {
             if (!isHost || !localRoomData) return;
             if (localRoomData.players.length < 2) {
@@ -727,7 +745,10 @@
             }
 
             const categories = Object.keys(WORD_CATEGORIES);
-            const randomCategory = categories[Math.floor(Math.random() * categories.length)];
+            const selectedSetting = localRoomData.categorySetting || 'random';
+            const randomCategory = (selectedSetting !== 'random' && WORD_CATEGORIES[selectedSetting])
+                ? selectedSetting
+                : categories[Math.floor(Math.random() * categories.length)];
             const wordList = WORD_CATEGORIES[randomCategory];
             const mainWord = wordList[Math.floor(Math.random() * wordList.length)];
             let imposterWord = mainWord;
@@ -816,6 +837,12 @@
                 const currentRounds = Math.max(1, Math.min(5, data.maxRounds || 2));
                 if (maxRoundsSelect) {
                     maxRoundsSelect.value = String(currentRounds);
+                }
+                const categorySelect = document.getElementById('categorySelect');
+                if (categorySelect) {
+                    const allowed = ['random', 'สัตว์', 'ของใช้'];
+                    const currentCat = allowed.includes(data.categorySetting) ? data.categorySetting : 'random';
+                    categorySelect.value = currentCat;
                 }
                 const rulesMaxRounds = document.getElementById('rulesMaxRounds');
                 if (rulesMaxRounds) {
