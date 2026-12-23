@@ -83,12 +83,19 @@
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span>ออกจากเกม</span>
             </button>
-            <div id="roomBadge" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 ml-auto">
-                <span class="text-xs text-slate-400">ห้อง:</span>
-                <span id="displayRoomCode" class="font-mono font-bold text-amber-400 tracking-wider">----</span>
-                <button onclick="copyRoomCode()" class="text-slate-300 hover:text-white transition p-1" title="คัดลอกรหัสห้อง">
-                    <i class="fa-regular fa-copy"></i>
+            <div class="flex items-center gap-2 ml-auto">
+                <button id="btnSkipToVote" onclick="requestSkipToVote()" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-300 hover:text-amber-200 hover:bg-amber-500/15 border border-amber-400/40 transition">
+                    <i class="fa-solid fa-gavel"></i>
+                    <span>โหวตเลย</span>
+                    <span id="skipVoteCountBadge" class="font-mono text-xs bg-slate-800/90 px-1.5 py-0.5 rounded-md text-amber-300">0/0</span>
                 </button>
+                <div id="roomBadge" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <span class="text-xs text-slate-400">ห้อง:</span>
+                    <span id="displayRoomCode" class="font-mono font-bold text-amber-400 tracking-wider">----</span>
+                    <button onclick="copyRoomCode()" class="text-slate-300 hover:text-white transition p-1" title="คัดลอกรหัสห้อง">
+                        <i class="fa-regular fa-copy"></i>
+                    </button>
+                </div>
             </div>
         </header>
 
@@ -161,6 +168,17 @@
                         <option value="3">3 คน</option>
                     </select>
                 </div>
+                <div class="flex items-center gap-2">
+                    <label for="maxRoundsSelect" class="text-xs text-slate-300">วาดกี่รอบก่อนโหวต:</label>
+                    <select id="maxRoundsSelect" onchange="updateMaxRounds(this.value)"
+                        class="bg-slate-900 border border-slate-600 text-emerald-400 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+                        <option value="1">1 รอบ</option>
+                        <option value="2" selected>2 รอบ</option>
+                        <option value="3">3 รอบ</option>
+                        <option value="4">4 รอบ</option>
+                        <option value="5">5 รอบ</option>
+                    </select>
+                </div>
             </div>
 
             <!-- Rules Summary -->
@@ -169,7 +187,7 @@
                 <ul class="space-y-1 list-disc list-inside text-xs sm:text-sm">
                     <li>ทุกคนจะได้คำศัพท์เดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter (ตัวปลอม)</span> ที่จะไม่รู้คำศัพท์</li>
                     <li>ผลัดกันวาดรูปบนกระดาน <strong>คนละ 1 เส้นเท่านั้น (ห้ามยกปากกา!)</strong></li>
-                    <li>เมื่อวาดครบ 2 รอบ ทุกคนจะต้องช่วยกันโหวตว่าใครคือตัวปลอม</li>
+                    <li>เมื่อวาดครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">2</span> รอบ ทุกคนจะต้องช่วยกันโหวตว่าใครคือตัวปลอม</li>
                 </ul>
             </div>
 
@@ -350,6 +368,10 @@
             if (btnHeaderLeave) {
                 btnHeaderLeave.classList.toggle('hidden', viewId === 'viewHome');
             }
+            const btnSkipToVote = document.getElementById('btnSkipToVote');
+            if (btnSkipToVote && viewId !== 'viewGame') {
+                btnSkipToVote.classList.add('hidden');
+            }
             if (viewId === 'viewGame') {
                 setTimeout(resizeCanvas, 50);
             }
@@ -473,6 +495,20 @@
                     localRoomData.status = 'result';
                 }
                 broadcastState();
+            } else if (msg.type === 'skip_vote') {
+                if (localRoomData.status !== 'drawing') return;
+                if (!Array.isArray(localRoomData.skipVotes)) {
+                    localRoomData.skipVotes = [];
+                }
+                if (!localRoomData.skipVotes.includes(senderId)) {
+                    localRoomData.skipVotes.push(senderId);
+                }
+                const totalPlayers = localRoomData.players.length;
+                const requiredVotes = Math.ceil(totalPlayers * 0.7);
+                if (localRoomData.skipVotes.length >= requiredVotes) {
+                    localRoomData.status = 'voting';
+                }
+                broadcastState();
             }
         }
 
@@ -518,7 +554,8 @@
                     round: 1,
                     maxRounds: 2,
                     strokes: [],
-                    votes: {}
+                    votes: {},
+                    skipVotes: []
                 };
                 showToast("สร้างห้อง " + code + " สำเร็จ!", "success");
                 renderGameState(localRoomData);
@@ -676,6 +713,13 @@
             broadcastState();
         };
 
+        window.updateMaxRounds = function(value) {
+            if (!isHost || !localRoomData) return;
+            const parsed = Math.max(1, Math.min(5, parseInt(value, 10) || 2));
+            localRoomData.maxRounds = parsed;
+            broadcastState();
+        };
+
         window.startGame = function() {
             if (!isHost || !localRoomData) return;
             if (localRoomData.players.length < 2) {
@@ -704,8 +748,10 @@
             localRoomData.imposterId = selectedImposters[0] || '';
             localRoomData.turnIndex = 0;
             localRoomData.round = 1;
+            localRoomData.maxRounds = Math.max(1, Math.min(5, parseInt(localRoomData.maxRounds, 10) || 2));
             localRoomData.strokes = [];
             localRoomData.votes = {};
+            localRoomData.skipVotes = [];
             localRoomData.status = 'drawing';
             hasDrawnThisTurn = false;
             broadcastState();
@@ -716,6 +762,7 @@
             localRoomData.status = 'lobby';
             localRoomData.strokes = [];
             localRoomData.votes = {};
+            localRoomData.skipVotes = [];
             localRoomData.turnIndex = 0;
             localRoomData.round = 1;
             hasDrawnThisTurn = false;
@@ -764,6 +811,15 @@
                         .map(n => `<option value="${n}" ${n === currentVal ? 'selected' : ''}>${n} คน</option>`)
                         .join('');
                     data.imposterCount = currentVal;
+                }
+                const maxRoundsSelect = document.getElementById('maxRoundsSelect');
+                const currentRounds = Math.max(1, Math.min(5, data.maxRounds || 2));
+                if (maxRoundsSelect) {
+                    maxRoundsSelect.value = String(currentRounds);
+                }
+                const rulesMaxRounds = document.getElementById('rulesMaxRounds');
+                if (rulesMaxRounds) {
+                    rulesMaxRounds.textContent = String(currentRounds);
                 }
                 return;
             }
@@ -816,6 +872,29 @@
             // Status & Overlays
             document.getElementById('roundBadge').textContent = `รอบ ${Math.min(data.round, data.maxRounds)}/${data.maxRounds}`;
             const isMyTurn = data.status === 'drawing' && activePlayer && activePlayer.id === myId;
+
+            const btnSkipToVote = document.getElementById('btnSkipToVote');
+            const skipVoteCountBadge = document.getElementById('skipVoteCountBadge');
+            if (btnSkipToVote && skipVoteCountBadge) {
+                const isDrawingPhase = data.status === 'drawing';
+                btnSkipToVote.classList.toggle('hidden', !isDrawingPhase);
+                if (isDrawingPhase) {
+                    const validIds = new Set(data.players.map(p => p.id));
+                    const skipVotes = Array.isArray(data.skipVotes)
+                        ? data.skipVotes.filter(id => validIds.has(id))
+                        : [];
+                    const requiredVotes = Math.ceil(data.players.length * 0.7);
+                    const hasRequested = skipVotes.includes(myId);
+
+                    skipVoteCountBadge.textContent = `${skipVotes.length}/${requiredVotes}`;
+                    btnSkipToVote.disabled = hasRequested;
+                    btnSkipToVote.classList.toggle('opacity-60', hasRequested);
+                    btnSkipToVote.classList.toggle('cursor-not-allowed', hasRequested);
+                    btnSkipToVote.title = hasRequested
+                        ? `คุณกดขอโหวตแล้ว (รอครบ 70% = ${requiredVotes} คน)`
+                        : `กดเพื่อขอโหวตก่อนครบจำนวนรอบ (ต้องครบ 70% = ${requiredVotes} คน)`;
+                }
+            }
             
             document.getElementById('turnStatusText').textContent = 
                 data.status === 'drawing' ? (isMyTurn ? "ตาของคุณแล้ว! ลาก 1 เส้น" : `ตาของ ${activePlayer?.name || ''}`) :
@@ -950,6 +1029,15 @@
         };
 
         // --- Voting ---
+        window.requestSkipToVote = function() {
+            if (!localRoomData || localRoomData.status !== 'drawing') return;
+            if (isHost) {
+                handleHostMessage(myId, { type: 'skip_vote' });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'skip_vote' });
+            }
+        };
+
         window.castVote = function(targetId) {
             if (!localRoomData || localRoomData.status !== 'voting') return;
             if (isHost) {
