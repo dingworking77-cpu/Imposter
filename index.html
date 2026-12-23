@@ -138,13 +138,29 @@
                     </h2>
                     <p class="text-sm text-slate-400">แชร์รหัสห้อง <span id="lobbyRoomCode" class="font-mono font-bold text-amber-400"></span> ให้เพื่อนเข้ามาได้เลย (แนะนำ 3-8 คน)</p>
                 </div>
-                <button onclick="leaveRoom()" class="text-xs text-rose-400 hover:text-rose-300 px-3 py-1.5 rounded-lg border border-rose-500/30 hover:bg-rose-500/10 transition">
-                    <i class="fa-solid fa-right-from-bracket mr-1"></i> ออกจากห้อง
-                </button>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8" id="lobbyPlayerList">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" id="lobbyPlayerList">
                 <!-- Players injected here -->
+            </div>
+
+            <!-- Host Settings: Imposter Count -->
+            <div id="hostSettingsBox" class="bg-slate-800/60 rounded-2xl p-4 mb-6 border border-slate-700/60 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="font-semibold text-sm text-indigo-300 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders"></i> ตั้งค่าเกม (หัวหน้าห้อง)
+                    </h3>
+                    <p class="text-xs text-slate-400">เลือกจำนวน Imposter ในรอบนี้ (ต้องน้อยกว่าจำนวนผู้เล่น)</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="imposterCountSelect" class="text-xs text-slate-300">จำนวน Imposter:</label>
+                    <select id="imposterCountSelect" onchange="updateImposterCount(this.value)"
+                        class="bg-slate-900 border border-slate-600 text-amber-400 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+                        <option value="1">1 คน</option>
+                        <option value="2">2 คน</option>
+                        <option value="3">3 คน</option>
+                    </select>
+                </div>
             </div>
 
             <!-- Rules Summary -->
@@ -180,10 +196,6 @@
                         <div class="text-xs text-slate-400">บทบาท & คำศัพท์ของคุณ (<span id="categoryDisplay">-</span>)</div>
                         <div class="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div id="wordDisplay" class="font-bold text-lg tracking-wide text-slate-400 select-none">•••••••</div>
-                            <button id="btnRevealWord" type="button"
-                                class="select-none touch-none bg-indigo-600/80 hover:bg-indigo-500 active:bg-amber-500 active:text-slate-900 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-indigo-400/30">
-                                <i class="fa-solid fa-eye"></i> กดค้างเพื่อดู
-                            </button>
                             <button id="btnToggleHideWord" type="button" onclick="toggleWordLock()"
                                 class="select-none bg-slate-700/90 hover:bg-slate-600 text-slate-200 text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-slate-500/40">
                                 <i id="toggleHideIcon" class="fa-solid fa-eye-slash"></i>
@@ -499,6 +511,8 @@
                     category: '',
                     word: '',
                     imposterWord: '',
+                    imposterCount: 1,
+                    imposterIds: [],
                     imposterId: '',
                     turnIndex: 0,
                     round: 1,
@@ -553,6 +567,8 @@
                 category: '',
                 word: '',
                 imposterWord: '',
+                imposterCount: 1,
+                imposterIds: [],
                 imposterId: '',
                 turnIndex: 0,
                 round: 1,
@@ -638,19 +654,25 @@
             const targetPlayer = localRoomData.players.find(p => p.id === targetId);
             if (!targetPlayer) return;
 
-            const conn = clientConns[targetId];
-            if (conn) {
-                if (conn.open) {
-                    conn.send({ type: 'kicked' });
-                }
+            const targetConn = clientConns[targetId];
+            if (targetConn && targetConn.open) {
+                targetConn.send({ type: 'kicked' });
                 setTimeout(() => {
-                    try { conn.close(); } catch (e) {}
+                    try { targetConn.close(); } catch (e) {}
                 }, 150);
-                delete clientConns[targetId];
             }
+            delete clientConns[targetId];
 
             localRoomData.players = localRoomData.players.filter(p => p.id !== targetId);
-            showToast(`เตะ "${targetPlayer.name}" ออกจากห้องแล้ว`, "info");
+            showToast(`เตะ ${targetPlayer.name} ออกจากห้องแล้ว`, "info");
+            broadcastState();
+        };
+
+        window.updateImposterCount = function(value) {
+            if (!isHost || !localRoomData) return;
+            const maxAllowed = Math.max(1, localRoomData.players.length - 1);
+            const parsed = Math.max(1, Math.min(maxAllowed, parseInt(value, 10) || 1));
+            localRoomData.imposterCount = parsed;
             broadcastState();
         };
 
@@ -669,11 +691,17 @@
                 imposterWord = wordList[Math.floor(Math.random() * wordList.length)];
             }
 
-            const imposterIdx = Math.floor(Math.random() * localRoomData.players.length);
+            const maxAllowed = Math.max(1, localRoomData.players.length - 1);
+            const targetImposters = Math.max(1, Math.min(maxAllowed, localRoomData.imposterCount || 1));
+            const shuffledPlayers = [...localRoomData.players].sort(() => Math.random() - 0.5);
+            const selectedImposters = shuffledPlayers.slice(0, targetImposters).map(p => p.id);
+
             localRoomData.category = randomCategory;
             localRoomData.word = mainWord;
-            localRoomData.imposterWord = imposterWord;
-            localRoomData.imposterId = localRoomData.players[imposterIdx].id;
+            localRoomData.imposterWord = '';
+            localRoomData.imposterCount = targetImposters;
+            localRoomData.imposterIds = selectedImposters;
+            localRoomData.imposterId = selectedImposters[0] || '';
             localRoomData.turnIndex = 0;
             localRoomData.round = 1;
             localRoomData.strokes = [];
@@ -725,6 +753,18 @@
                 }
                 document.getElementById('btnStartGame').classList.toggle('hidden', !amIHost);
                 document.getElementById('waitingHostMsg').classList.toggle('hidden', amIHost);
+
+                const hostSettingsBox = document.getElementById('hostSettingsBox');
+                const imposterSelect = document.getElementById('imposterCountSelect');
+                if (hostSettingsBox) hostSettingsBox.classList.toggle('hidden', !amIHost);
+                if (imposterSelect) {
+                    const maxImposters = Math.max(1, Math.min(3, data.players.length - 1));
+                    const currentVal = Math.max(1, Math.min(maxImposters, data.imposterCount || 1));
+                    imposterSelect.innerHTML = Array.from({ length: maxImposters }, (_, i) => i + 1)
+                        .map(n => `<option value="${n}" ${n === currentVal ? 'selected' : ''}>${n} คน</option>`)
+                        .join('');
+                    data.imposterCount = currentVal;
+                }
                 return;
             }
 
@@ -828,21 +868,26 @@
                         maxVotes = count;
                         votedOutId = id;
                         isTie = false;
-                    } else if (count === maxVotes) {
+                    } else if (count === maxVotes && maxVotes > 0) {
                         isTie = true;
                     }
                 });
 
-                const imposterPlayer = data.players.find(p => p.id === data.imposterId);
-                const caughtImposter = !isTie && votedOutId === data.imposterId;
+                const imposterIds = Array.isArray(data.imposterIds) && data.imposterIds.length
+                    ? data.imposterIds
+                    : (data.imposterId ? [data.imposterId] : []);
+                const imposterPlayers = data.players.filter(p => imposterIds.includes(p.id));
+                const votedOutIsImposter = !isTie && imposterIds.includes(votedOutId);
 
-                document.getElementById('resultIcon').textContent = caughtImposter ? '🎉' : '😈';
-                document.getElementById('resultTitle').textContent = caughtImposter ? 'จับ Imposter ได้แล้ว!' : 'Imposter รอดไปได้!';
+                document.getElementById('resultIcon').textContent = votedOutIsImposter ? '🎉' : '😈';
+                document.getElementById('resultTitle').textContent = votedOutIsImposter ? 'จับ Imposter ได้แล้ว!' : 'Imposter รอดไปได้!';
                 document.getElementById('resultSubtitle').textContent = isTie
                     ? 'ผลโหวตเสมอกัน ไม่มีใครถูกจับได้'
-                    : (caughtImposter ? 'ทีมวาดรูปเป็นฝ่ายชนะ!' : 'ทีมโหวตพลาด ตัวปลอมเป็นฝ่ายชนะ!');
-                document.getElementById('revealWord').textContent = `${data.word} (Imposter ได้: ${data.imposterWord || '-'})`;
-                document.getElementById('revealImposter').textContent = imposterPlayer ? imposterPlayer.name : "ไม่ทราบ";
+                    : (votedOutIsImposter ? 'ทีมวาดรูปเป็นฝ่ายชนะ!' : 'ทีมโหวตพลาด ตัวปลอมเป็นฝ่ายชนะ!');
+                document.getElementById('revealWord').textContent = data.word;
+                document.getElementById('revealImposter').textContent = imposterPlayers.length
+                    ? imposterPlayers.map(p => p.name).join(', ')
+                    : "ไม่ทราบ";
                 document.getElementById('btnPlayAgain').classList.toggle('hidden', !amIHost);
             }
         }
@@ -853,9 +898,12 @@
             const roleIcon = document.getElementById('roleIcon');
             if (!wordDisplay || !roleIcon) return;
 
-            const isImposter = localRoomData.imposterId === myId;
+            const imposterIds = Array.isArray(localRoomData.imposterIds) && localRoomData.imposterIds.length
+                ? localRoomData.imposterIds
+                : (localRoomData.imposterId ? [localRoomData.imposterId] : []);
+            const isImposter = imposterIds.includes(myId);
             if (isImposter) {
-                wordDisplay.innerHTML = `<span class="text-rose-400">Imposter! คำของคุณ: ${localRoomData.imposterWord || '-'}</span>`;
+                wordDisplay.innerHTML = `<span class="text-rose-400">IMPOSTER (ไม่มีคำศัพท์)</span>`;
                 roleIcon.innerHTML = `<i class="fa-solid fa-user-secret text-rose-400"></i>`;
                 roleIcon.className = "w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-xl";
             } else {
@@ -900,16 +948,6 @@
             }
             syncToggleWordButton();
         };
-
-        const btnRevealWord = document.getElementById('btnRevealWord');
-        if (btnRevealWord) {
-            btnRevealWord.addEventListener('mousedown', showWord);
-            btnRevealWord.addEventListener('touchstart', (e) => { e.preventDefault(); showWord(); }, { passive: false });
-            window.addEventListener('mouseup', () => { if (!isWordPinnedVisible) hideWord(); });
-            window.addEventListener('touchend', () => { if (!isWordPinnedVisible) hideWord(); });
-            btnRevealWord.addEventListener('mouseleave', () => { if (!isWordPinnedVisible) hideWord(); });
-            btnRevealWord.addEventListener('touchcancel', () => { if (!isWordPinnedVisible) hideWord(); });
-        }
 
         // --- Voting ---
         window.castVote = function(targetId) {
