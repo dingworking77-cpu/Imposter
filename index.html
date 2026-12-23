@@ -198,14 +198,12 @@
                     <li>ผลัดกันวาดรูปบนกระดาน <strong>คนละ 1 เส้นเท่านั้น (ห้ามยกปากกา!)</strong></li>
                     <li>เมื่อวาดครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">2</span> รอบ ทุกคนจะต้องช่วยกันโหวตว่าใครคือตัวปลอม</li>
                 </ul>
-            </div>
-
-            <div class="flex justify-center">
-                <button id="btnStartGame" onclick="startGame()" class="hidden btn-glow bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold px-10 py-3.5 rounded-xl text-lg flex items-center gap-2">
-                    <i class="fa-solid fa-play"></i> เริ่มเกมเลย!
-                </button>
-                <div id="waitingHostMsg" class="text-slate-400 text-sm flex items-center gap-2">
-                    <i class="fa-solid fa-spinner fa-spin text-indigo-400"></i> กำลังรอหัวหน้าห้องกดเริ่มเกม...
+                <div class="mt-3 pt-3 border-t border-slate-700/70">
+                    <h4 class="font-semibold text-indigo-300 mb-1.5 text-xs sm:text-sm"><i class="fa-solid fa-trophy mr-1"></i> กติกาการให้คะแนน:</h4>
+                    <ul class="space-y-1 list-disc list-inside text-xs text-slate-300">
+                        <li><span class="text-rose-400 font-semibold">Imposter:</span> ถ้าโดนจับได้จะได้ <strong class="text-amber-300">+1 คะแนน</strong> แต่ถ้าจับไม่ได้จะได้ <strong class="text-amber-300">+2 คะแนน</strong></li>
+                        <li><span class="text-emerald-400 font-semibold">ผู้เล่นทั่วไป:</span> ถ้าทีมชนะจะได้คนละ <strong class="text-emerald-300">+1 คะแนน</strong> และถ้าโหวต Imposter ถูกจะได้เพิ่มอีก <strong class="text-emerald-300">+1 คะแนน</strong></li>
+                    </ul>
                 </div>
             </div>
         </div>
@@ -501,6 +499,7 @@
                 if (localRoomData.status !== 'voting') return;
                 localRoomData.votes[senderId] = msg.targetId;
                 if (Object.keys(localRoomData.votes).length >= localRoomData.players.length) {
+                    applyRoundScores(localRoomData);
                     localRoomData.status = 'result';
                 }
                 broadcastState();
@@ -521,7 +520,55 @@
             }
         }
 
-        // --- Room Actions ---
+        function applyRoundScores(roomData) {
+            if (!roomData || roomData.scoresApplied) return;
+            roomData.scoresApplied = true;
+
+            const votes = roomData.votes || {};
+            const voteCounts = {};
+            Object.values(votes).forEach(targetId => {
+                voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+            });
+
+            let maxVotes = 0;
+            let votedOutId = null;
+            let isTie = false;
+            Object.entries(voteCounts).forEach(([id, count]) => {
+                if (count > maxVotes) {
+                    maxVotes = count;
+                    votedOutId = id;
+                    isTie = false;
+                } else if (count === maxVotes && maxVotes > 0) {
+                    isTie = true;
+                }
+            });
+
+            const imposterIds = Array.isArray(roomData.imposterIds) && roomData.imposterIds.length
+                ? roomData.imposterIds
+                : (roomData.imposterId ? [roomData.imposterId] : []);
+            const caughtImposter = !isTie && imposterIds.includes(votedOutId);
+
+            const deltas = {};
+            roomData.players.forEach(p => {
+                const isImposter = imposterIds.includes(p.id);
+                let delta = 0;
+
+                if (isImposter) {
+                    delta = caughtImposter ? 1 : 2;
+                } else {
+                    if (caughtImposter) delta += 1;
+                    const myVote = votes[p.id];
+                    if (myVote && imposterIds.includes(myVote)) delta += 1;
+                }
+
+                p.score = (p.score || 0) + delta;
+                deltas[p.id] = delta;
+            });
+
+            roomData.lastScoreDeltas = deltas;
+            roomData.caughtImposter = caughtImposter;
+        }
+
         window.createRoom = function() {
             const name = document.getElementById('playerNameInput').value.trim();
             if (!name) return showToast("กรุณากรอกชื่อผู้เล่นก่อนครับ", "error");
@@ -532,12 +579,13 @@
             const code = generateCode();
             currentRoomCode = code;
             setButtonsLoading(true);
-            showToast("กำลังสร้างห้องออนไลน์...", "info");
+            showToast("กำลังสร้างห้อง " + code + "...", "info");
 
             try {
                 peer = new Peer(PEER_PREFIX + code);
             } catch (err) {
-                console.warn("WebSocket blocked in Preview, switching to Local Demo Mode:", err);
+                setButtonsLoading(false);
+                console.warn("WebSocket blocked in Preview:", err);
                 startLocalDemoRoom(code);
                 return;
             }
@@ -552,7 +600,7 @@
                     code: code,
                     hostId: myId,
                     status: 'lobby', // lobby | drawing | voting | result
-                    players: [{ id: myId, name: myName, color: PLAYER_COLORS[0] }],
+                    players: [{ id: myId, name: myName, color: PLAYER_COLORS[0], score: 0 }],
                     category: '',
                     categorySetting: 'random',
                     word: '',
@@ -565,7 +613,9 @@
                     maxRounds: 2,
                     strokes: [],
                     votes: {},
-                    skipVotes: []
+                    skipVotes: [],
+                    scoresApplied: false,
+                    lastScoreDeltas: {}
                 };
                 showToast("สร้างห้อง " + code + " สำเร็จ!", "success");
                 renderGameState(localRoomData);
@@ -608,8 +658,8 @@
                 hostId: myId,
                 status: 'lobby',
                 players: [
-                    { id: myId, name: myName, color: PLAYER_COLORS[0] },
-                    { id: 'bot-1', name: 'บอททดสอบ 1', color: PLAYER_COLORS[1] }
+                    { id: myId, name: myName, color: PLAYER_COLORS[0], score: 0 },
+                    { id: 'bot-1', name: 'บอททดสอบ 1', color: PLAYER_COLORS[1], score: 0 }
                 ],
                 category: '',
                 categorySetting: 'random',
@@ -622,7 +672,9 @@
                 round: 1,
                 maxRounds: 2,
                 strokes: [],
-                votes: {}
+                votes: {},
+                scoresApplied: false,
+                lastScoreDeltas: {}
             };
             showToast("โหมดทดสอบ (Canvas บล็อก WebSocket — ใช้บน GitHub Pages เพื่อเล่นออนไลน์)", "info");
             renderGameState(localRoomData);
@@ -773,6 +825,8 @@
             localRoomData.strokes = [];
             localRoomData.votes = {};
             localRoomData.skipVotes = [];
+            localRoomData.scoresApplied = false;
+            localRoomData.lastScoreDeltas = {};
             localRoomData.status = 'drawing';
             hasDrawnThisTurn = false;
             broadcastState();
@@ -784,6 +838,8 @@
             localRoomData.strokes = [];
             localRoomData.votes = {};
             localRoomData.skipVotes = [];
+            localRoomData.scoresApplied = false;
+            localRoomData.lastScoreDeltas = {};
             localRoomData.turnIndex = 0;
             localRoomData.round = 1;
             hasDrawnThisTurn = false;
@@ -819,8 +875,10 @@
                         `;
                     }).join('');
                 }
-                document.getElementById('btnStartGame').classList.toggle('hidden', !amIHost);
-                document.getElementById('waitingHostMsg').classList.toggle('hidden', amIHost);
+                const btnStartGame = document.getElementById('btnStartGame');
+                const waitingHostMsg = document.getElementById('waitingHostMsg');
+                if (btnStartGame) btnStartGame.classList.toggle('hidden', !amIHost);
+                if (waitingHostMsg) waitingHostMsg.classList.toggle('hidden', amIHost);
 
                 const hostSettingsBox = document.getElementById('hostSettingsBox');
                 const imposterSelect = document.getElementById('imposterCountSelect');
@@ -880,8 +938,10 @@
             gamePlayerList.innerHTML = data.players.map((p, idx) => {
                 const isTurn = data.status === 'drawing' && (idx === (data.turnIndex % data.players.length));
                 const hasVoted = data.votes && data.votes[p.id];
+                const score = p.score || 0;
+                const delta = (data.status === 'result' && data.lastScoreDeltas) ? (data.lastScoreDeltas[p.id] || 0) : 0;
                 return `
-                    <div class="p-2.5 rounded-xl border ${isTurn ? 'active-turn bg-amber-500/10 border-amber-500' : 'bg-slate-800/60 border-slate-700/60'} flex items-center justify-between transition">
+                    <div class="p-2.5 rounded-xl border ${isTurn ? 'active-turn bg-amber-500/10 border-amber-500' : 'bg-slate-800/60 border-slate-700/60'} flex items-center justify-between gap-2 transition">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0" style="background-color: ${p.color}">
                                 ${p.name.charAt(0).toUpperCase()}
@@ -891,7 +951,12 @@
                                 ${isTurn ? '<div class="text-[10px] text-amber-400 font-semibold">กำลังวาดเส้น...</div>' : ''}
                             </div>
                         </div>
-                        ${data.status === 'voting' && hasVoted ? '<i class="fa-solid fa-check text-emerald-400 text-xs"></i>' : ''}
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${data.status === 'voting' && hasVoted ? '<i class="fa-solid fa-check text-emerald-400 text-xs"></i>' : ''}
+                            <span class="px-2 py-0.5 rounded-lg bg-slate-900/80 border border-slate-600/60 text-xs font-bold text-amber-300">
+                                ${score} คะแนน${delta > 0 ? ` <span class="text-emerald-400">(+${delta})</span>` : ''}
+                            </span>
+                        </div>
                     </div>
                 `;
             }).join('');
