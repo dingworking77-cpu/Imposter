@@ -78,8 +78,12 @@
     <div class="w-full max-w-4xl mx-auto">
         
         <!-- Header -->
-        <header class="flex items-center justify-end mb-4">
-            <div id="roomBadge" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2">
+        <header class="flex items-center justify-between mb-4">
+            <button id="btnHeaderLeave" onclick="leaveRoom()" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-rose-500/30 transition">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>ออกจากเกม</span>
+            </button>
+            <div id="roomBadge" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 ml-auto">
                 <span class="text-xs text-slate-400">ห้อง:</span>
                 <span id="displayRoomCode" class="font-mono font-bold text-amber-400 tracking-wider">----</span>
                 <button onclick="copyRoomCode()" class="text-slate-300 hover:text-white transition p-1" title="คัดลอกรหัสห้อง">
@@ -170,11 +174,22 @@
             <div class="glass-panel rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                     <div id="roleIcon" class="w-10 h-10 rounded-xl bg-slate-700 flex items-center justify-center text-xl">
-                        <i class="fa-solid fa-eye"></i>
+                        <i class="fa-solid fa-eye-slash text-slate-400"></i>
                     </div>
                     <div>
-                        <div class="text-xs text-slate-400">บทบาท & คำศัพท์ของคุณ</div>
-                        <div id="wordDisplay" class="font-bold text-lg tracking-wide text-white">กำลังโหลด...</div>
+                        <div class="text-xs text-slate-400">บทบาท & คำศัพท์ของคุณ (<span id="categoryDisplay">-</span>)</div>
+                        <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                            <div id="wordDisplay" class="font-bold text-lg tracking-wide text-slate-400 select-none">•••••••</div>
+                            <button id="btnRevealWord" type="button"
+                                class="select-none touch-none bg-indigo-600/80 hover:bg-indigo-500 active:bg-amber-500 active:text-slate-900 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-indigo-400/30">
+                                <i class="fa-solid fa-eye"></i> กดค้างเพื่อดู
+                            </button>
+                            <button id="btnToggleHideWord" type="button" onclick="toggleWordLock()"
+                                class="select-none bg-slate-700/90 hover:bg-slate-600 text-slate-200 text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-slate-500/40">
+                                <i id="toggleHideIcon" class="fa-solid fa-eye-slash"></i>
+                                <span id="toggleHideText">ซ่อน</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
@@ -270,22 +285,31 @@
         // --- Game & Network Setup (PeerJS P2P) ---
         const PEER_PREFIX = 'imposter-draw-th-';
         let peer = null;
-        let myId = null;
-        let myName = '';
+        let hostConn = null;
+        let clientConns = {};
         let isHost = false;
-        let hostConn = null;        // สำหรับฝั่งผู้เล่นเชื่อมต่อหาหัวหน้าห้อง
-        let clientConns = {};       // สำหรับฝั่งหัวหน้าห้องเก็บการเชื่อมต่อของผู้เล่นทุกคน
+        let myId = '';
+        let myName = '';
         let currentRoomCode = null;
         let localRoomData = null;
 
-        // Word List (หมวดหมู่ภาษาไทยสนุกๆ)
-        const WORD_BANK = [
-            "ช้าง", "แมว", "เต่า", "ยีราฟ", "เพนกวิน", "ปลาหมึก", "ไดโนเสาร์",
-            "พิซซ่า", "ไอศกรีม", "แฮมเบอร์เกอร์", "ทุเรียน", "แตงโม", "ก๋วยเตี๋ยว",
-            "จักรยาน", "เครื่องบิน", "จรวด", "เรือดำน้ำ", "รถตุ๊กตุ๊ก",
-            "ต้นคริสต์มาส", "ภูเขาไฟ", "รุ้งกินน้ำ", "หอไอเฟล", "ปราสาท", "ผีเสื้อ",
-            "แว่นตา", "กีตาร์", "กล้องถ่ายรูป", "ร่ม", "รองเท้าแตะ", "นาฬิกา"
-        ];
+        // Word Categories (หมวดหมู่สัตว์ และ ของใช้)
+        const WORD_CATEGORIES = {
+            "สัตว์": [
+                "สุนัข", "แมว", "หมู", "วัว", "ควาย", "ม้า", "แพะ", "จิงโจ้", "หมาป่า", "จิ้งจอก",
+                "กระต่าย", "กระรอก", "หนู", "ค้างคาว", "เม่น", "อูฐ", "นก", "ห่าน", "หงส์", "เพนกวิน",
+                "กบ", "ปลา", "โลมา", "วาฬ", "กุ้ง", "ปู", "หมึก", "หอย", "แกะ", "ไก่",
+                "ช้าง", "เสือ", "สิงโต", "หมี", "ลิง", "กวาง", "ม้าลาย", "ยีราฟ", "ฮิปโปโปเตมัส", "แรด",
+                "งู", "จระเข้", "เต่า", "จิ้งจก", "ตุ๊กแก", "ผีเสื้อ", "ผึ้ง"
+            ],
+            "ของใช้": [
+                "โต๊ะ", "เก้าอี้", "เตียง", "ตู้", "โซฟา", "พัดลม", "แอร์", "ทีวี", "ตู้เย็น", "โคมไฟ",
+                "นาฬิกา", "กระจก", "จาน", "ชาม", "ช้อน", "ส้อม", "แก้ว", "หม้อ", "กระทะ", "มีด",
+                "เขียง", "สบู่", "ยาสระผม", "แปรงสีฟัน", "ยาสีฟัน", "ผ้าเช็ดตัว", "หวี", "กรรไกรตัดเล็บ", "ทิชชู่", "ขัน",
+                "เสื้อ", "กางเกง", "กระโปรง", "รองเท้า", "ถุงเท้า", "หมวก", "เข็มขัด", "ปากกา", "ดินสอ", "ยางลบ",
+                "ไม้บรรทัด", "สมุด", "หนังสือ", "กรรไกร", "โทรศัพท์", "ร่ม"
+            ]
+        };
 
         const PLAYER_COLORS = [
             "#ef4444", "#3b82f6", "#10b981", "#f59e0b", 
@@ -298,6 +322,7 @@
         let isDrawing = false;
         let currentStroke = [];
         let hasDrawnThisTurn = false;
+        let isWordPinnedVisible = false;
 
         // --- UI Helpers ---
         function switchView(viewId) {
@@ -308,6 +333,10 @@
             const roomBadge = document.getElementById('roomBadge');
             if (roomBadge) {
                 roomBadge.classList.toggle('hidden', viewId === 'viewHome');
+            }
+            const btnHeaderLeave = document.getElementById('btnHeaderLeave');
+            if (btnHeaderLeave) {
+                btnHeaderLeave.classList.toggle('hidden', viewId === 'viewHome');
             }
             if (viewId === 'viewGame') {
                 setTimeout(resizeCanvas, 50);
@@ -363,6 +392,21 @@
             const btnJoin = document.getElementById('btnJoin');
             if (btnCreate) btnCreate.disabled = loading;
             if (btnJoin) btnJoin.disabled = loading;
+        }
+
+        function cleanupNetwork() {
+            if (hostConn) {
+                try { hostConn.close(); } catch (e) {}
+                hostConn = null;
+            }
+            Object.values(clientConns).forEach(conn => {
+                try { conn.close(); } catch (e) {}
+            });
+            clientConns = {};
+            if (peer) {
+                try { peer.destroy(); } catch (e) {}
+                peer = null;
+            }
         }
 
         // --- Host Broadcast Helper ---
@@ -433,7 +477,13 @@
             setButtonsLoading(true);
             showToast("กำลังสร้างห้องออนไลน์...", "info");
 
-            peer = new Peer(PEER_PREFIX + code);
+            try {
+                peer = new Peer(PEER_PREFIX + code);
+            } catch (err) {
+                console.warn("WebSocket blocked in Preview, switching to Local Demo Mode:", err);
+                startLocalDemoRoom(code);
+                return;
+            }
 
             peer.on('open', (id) => {
                 myId = id;
@@ -446,7 +496,9 @@
                     hostId: myId,
                     status: 'lobby', // lobby | drawing | voting | result
                     players: [{ id: myId, name: myName, color: PLAYER_COLORS[0] }],
+                    category: '',
                     word: '',
+                    imposterWord: '',
                     imposterId: '',
                     turnIndex: 0,
                     round: 1,
@@ -478,10 +530,39 @@
                 if (err.type === 'unavailable-id') {
                     showToast("รหัสห้องซ้ำ กรุณากดสร้างห้องใหม่อีกครั้ง", "error");
                 } else {
-                    showToast("เชื่อมต่อไม่สำเร็จ: " + err.type, "error");
+                    showToast("เชื่อมต่อ PeerJS ไม่ได้ กำลังเข้าสู่โหมดทดสอบในเครื่อง", "info");
+                    startLocalDemoRoom(code);
                 }
             });
         };
+
+        function startLocalDemoRoom(code) {
+            myId = 'local-host';
+            setButtonsLoading(false);
+            document.getElementById('displayRoomCode').textContent = code;
+            document.getElementById('lobbyRoomCode').textContent = code;
+
+            localRoomData = {
+                code: code,
+                hostId: myId,
+                status: 'lobby',
+                players: [
+                    { id: myId, name: myName, color: PLAYER_COLORS[0] },
+                    { id: 'bot-1', name: 'บอททดสอบ 1', color: PLAYER_COLORS[1] }
+                ],
+                category: '',
+                word: '',
+                imposterWord: '',
+                imposterId: '',
+                turnIndex: 0,
+                round: 1,
+                maxRounds: 2,
+                strokes: [],
+                votes: {}
+            };
+            showToast("โหมดทดสอบ (Canvas บล็อก WebSocket — ใช้บน GitHub Pages เพื่อเล่นออนไลน์)", "info");
+            renderGameState(localRoomData);
+        }
 
         window.joinRoom = function() {
             const name = document.getElementById('playerNameInput').value.trim();
@@ -496,11 +577,18 @@
             setButtonsLoading(true);
             showToast("กำลังค้นหาห้อง " + code + "...", "info");
 
-            peer = new Peer();
+            try {
+                peer = new Peer();
+            } catch (err) {
+                setButtonsLoading(false);
+                console.warn("WebSocket blocked in Preview:", err);
+                showToast("Canvas บล็อกการเชื่อมต่อออนไลน์ กรุณาเปิดผ่าน GitHub Pages เพื่อเข้าห้องเพื่อน", "error");
+                return;
+            }
 
             peer.on('open', (id) => {
                 myId = id;
-                hostConn = peer.connect(PEER_PREFIX + code, { reliable: true });
+                hostConn = peer.connect(PEER_PREFIX + code);
 
                 hostConn.on('open', () => {
                     setButtonsLoading(false);
@@ -513,6 +601,9 @@
                     if (msg.type === 'state') {
                         localRoomData = msg.data;
                         renderGameState(localRoomData);
+                    } else if (msg.type === 'kicked') {
+                        showToast("คุณถูกหัวหน้าห้องเตะออกจากห้อง", "error");
+                        leaveRoom();
                     } else if (msg.type === 'error') {
                         showToast(msg.message, "error");
                         leaveRoom();
@@ -520,103 +611,140 @@
                 });
 
                 hostConn.on('close', () => {
-                    if (currentRoomCode) {
-                        showToast("หัวหน้าห้องปิดห้องหรือหลุดการเชื่อมต่อแล้ว", "error");
-                        leaveRoom();
-                    }
+                    showToast("การเชื่อมต่อกับหัวหน้าห้องหลุด", "error");
+                    leaveRoom();
                 });
             });
 
             peer.on('error', (err) => {
                 setButtonsLoading(false);
-                console.error("Peer client error:", err);
-                if (err.type === 'peer-unavailable') {
-                    showToast("ไม่พบห้องรหัส " + code + " กรุณาตรวจสอบอีกครั้ง", "error");
-                } else {
-                    showToast("เข้าร่วมห้องไม่สำเร็จ: " + err.type, "error");
-                }
+                console.error("Peer join error:", err);
+                showToast("ไม่พบห้อง " + code + " หรือหัวหน้าห้องปิดหน้าเว็บไปแล้ว", "error");
             });
         };
 
-        function cleanupNetwork() {
-            if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
-            Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
-            clientConns = {};
-            if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
-        }
-
         window.leaveRoom = function() {
+            cleanupNetwork();
             currentRoomCode = null;
             localRoomData = null;
             isHost = false;
-            cleanupNetwork();
-            setButtonsLoading(false);
+            hasDrawnThisTurn = false;
+            isDrawing = false;
             switchView('viewHome');
+        };
+
+        window.kickPlayer = function(targetId) {
+            if (!isHost || !localRoomData || targetId === myId) return;
+            const targetPlayer = localRoomData.players.find(p => p.id === targetId);
+            if (!targetPlayer) return;
+
+            const conn = clientConns[targetId];
+            if (conn) {
+                if (conn.open) {
+                    conn.send({ type: 'kicked' });
+                }
+                setTimeout(() => {
+                    try { conn.close(); } catch (e) {}
+                }, 150);
+                delete clientConns[targetId];
+            }
+
+            localRoomData.players = localRoomData.players.filter(p => p.id !== targetId);
+            showToast(`เตะ "${targetPlayer.name}" ออกจากห้องแล้ว`, "info");
+            broadcastState();
         };
 
         window.startGame = function() {
             if (!isHost || !localRoomData) return;
             if (localRoomData.players.length < 2) {
-                return showToast("ต้องมีผู้เล่นอย่างน้อย 2 คนขึ้นไป (แนะนำ 3+ คน)", "error");
+                return showToast("ต้องมีผู้เล่นอย่างน้อย 2 คนจึงจะเริ่มเกมได้", "error");
             }
-            const word = WORD_BANK[Math.floor(Math.random() * WORD_BANK.length)];
-            const imposter = localRoomData.players[Math.floor(Math.random() * localRoomData.players.length)];
 
-            localRoomData.status = 'drawing';
-            localRoomData.word = word;
-            localRoomData.imposterId = imposter.id;
+            const categories = Object.keys(WORD_CATEGORIES);
+            const randomCategory = categories[Math.floor(Math.random() * categories.length)];
+            const wordList = WORD_CATEGORIES[randomCategory];
+            const mainWord = wordList[Math.floor(Math.random() * wordList.length)];
+            let imposterWord = mainWord;
+            while (imposterWord === mainWord && wordList.length > 1) {
+                imposterWord = wordList[Math.floor(Math.random() * wordList.length)];
+            }
+
+            const imposterIdx = Math.floor(Math.random() * localRoomData.players.length);
+            localRoomData.category = randomCategory;
+            localRoomData.word = mainWord;
+            localRoomData.imposterWord = imposterWord;
+            localRoomData.imposterId = localRoomData.players[imposterIdx].id;
             localRoomData.turnIndex = 0;
             localRoomData.round = 1;
             localRoomData.strokes = [];
             localRoomData.votes = {};
+            localRoomData.status = 'drawing';
+            hasDrawnThisTurn = false;
             broadcastState();
         };
 
         window.playAgain = function() {
             if (!isHost || !localRoomData) return;
-            window.startGame();
+            localRoomData.status = 'lobby';
+            localRoomData.strokes = [];
+            localRoomData.votes = {};
+            localRoomData.turnIndex = 0;
+            localRoomData.round = 1;
+            hasDrawnThisTurn = false;
+            broadcastState();
         };
 
-        // --- Render State ---
         function renderGameState(data) {
+            if (!data) return;
+            localRoomData = data;
             const amIHost = data.hostId === myId;
             const myPlayer = data.players.find(p => p.id === myId);
 
             if (data.status === 'lobby') {
                 switchView('viewLobby');
-                const list = document.getElementById('lobbyPlayerList');
-                list.innerHTML = data.players.map(p => `
-                    <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 flex flex-col items-center text-center relative">
-                        ${p.id === data.hostId ? '<span class="absolute top-1.5 right-2 text-amber-400 text-xs" title="หัวหน้าห้อง"><i class="fa-solid fa-crown"></i></span>' : ''}
-                        <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold mb-2 shadow-md" style="background-color: ${p.color}">
-                            ${p.name.charAt(0).toUpperCase()}
+                document.getElementById('lobbyRoomCode').textContent = data.code;
+                const lobbyList = document.getElementById('lobbyPlayerList');
+                if (lobbyList) {
+                    lobbyList.innerHTML = data.players.map(p => {
+                        const canKick = amIHost && p.id !== myId;
+                        return `
+                        <div class="relative bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3 flex flex-col items-center gap-2 text-center">
+                            ${canKick ? `
+                                <button onclick="kickPlayer('${p.id}')" title="เตะผู้เล่น"
+                                    class="absolute top-2 right-2 w-6 h-6 rounded-full bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white flex items-center justify-center text-xs transition border border-rose-500/30">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            ` : ''}
+                            <div class="w-12 h-12 rounded-full flex items-center justify-center text-white text-lg font-bold shadow-md" style="background-color: ${p.color}">
+                                ${p.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div class="text-sm font-medium truncate w-full">${p.name} ${p.id === data.hostId ? '👑' : ''}</div>
                         </div>
-                        <span class="text-sm font-medium truncate w-full">${p.name}</span>
-                        ${p.id === myId ? '<span class="text-[10px] text-indigo-400">(คุณ)</span>' : ''}
-                    </div>
-                `).join('');
-
+                        `;
+                    }).join('');
+                }
                 document.getElementById('btnStartGame').classList.toggle('hidden', !amIHost);
                 document.getElementById('waitingHostMsg').classList.toggle('hidden', amIHost);
                 return;
             }
 
-            // Active Game Views
+            // Reset turn lock when it becomes my turn again
+            const curActive = data.players[data.turnIndex % data.players.length];
+            if (data.status === 'drawing' && curActive && curActive.id === myId && !isDrawing) {
+                hasDrawnThisTurn = false;
+            }
+
             switchView('viewGame');
 
-            // Word & Role
-            const isImposter = data.imposterId === myId;
-            const wordDisplay = document.getElementById('wordDisplay');
-            const roleIcon = document.getElementById('roleIcon');
-            if (isImposter) {
-                wordDisplay.innerHTML = `<span class="text-rose-400">คุณคือ IMPOSTER! (เนียนวาดตามเพื่อน)</span>`;
-                roleIcon.innerHTML = `<i class="fa-solid fa-user-secret text-rose-400"></i>`;
-                roleIcon.className = "w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-xl";
+            // Word & Role (ซ่อนไว้เป็นค่าเริ่มต้น แสดงเฉพาะตอนกดค้างหรือกดเปิดค้างไว้)
+            const categoryDisplay = document.getElementById('categoryDisplay');
+            if (categoryDisplay) categoryDisplay.textContent = data.category || '-';
+            if (isWordPinnedVisible) {
+                showWord();
             } else {
-                wordDisplay.innerHTML = `คำศัพท์: <span class="text-emerald-400">${data.word}</span>`;
-                roleIcon.innerHTML = `<i class="fa-solid fa-palette text-emerald-400"></i>`;
-                roleIcon.className = "w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl";
+                hideWord();
             }
+            syncToggleWordButton();
 
             if (myPlayer) {
                 document.getElementById('myColorDot').style.backgroundColor = myPlayer.color;
@@ -677,7 +805,7 @@
                             ${alreadyVoted && data.votes[myId] === p.id ? 'bg-amber-500/30 border-amber-400' : 'bg-slate-800/90 border-slate-600 hover:border-amber-400 hover:bg-slate-700'}
                             ${alreadyVoted || isSelf ? 'opacity-60 cursor-not-allowed' : ''}">
                             <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold" style="background-color:${p.color}">${p.name.charAt(0).toUpperCase()}</div>
-                            <span class="text-xs font-medium truncate w-full">${p.name} ${isSelf ? '(คุณ)' : ''}</span>
+                            <span class="text-xs font-medium truncate w-full">${p.name}${isSelf ? ' (คุณ)' : ''}</span>
                         </button>
                     `;
                 }).join('');
@@ -687,37 +815,100 @@
             const resultOverlay = document.getElementById('resultOverlay');
             resultOverlay.classList.toggle('hidden', data.status !== 'result');
             if (data.status === 'result') {
-                renderResult(data, amIHost);
-            }
+                const voteCounts = {};
+                Object.values(data.votes || {}).forEach(targetId => {
+                    voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+                });
 
-            hasDrawnThisTurn = false;
+                let maxVotes = 0;
+                let votedOutId = null;
+                let isTie = false;
+                Object.entries(voteCounts).forEach(([id, count]) => {
+                    if (count > maxVotes) {
+                        maxVotes = count;
+                        votedOutId = id;
+                        isTie = false;
+                    } else if (count === maxVotes) {
+                        isTie = true;
+                    }
+                });
+
+                const imposterPlayer = data.players.find(p => p.id === data.imposterId);
+                const caughtImposter = !isTie && votedOutId === data.imposterId;
+
+                document.getElementById('resultIcon').textContent = caughtImposter ? '🎉' : '😈';
+                document.getElementById('resultTitle').textContent = caughtImposter ? 'จับ Imposter ได้แล้ว!' : 'Imposter รอดไปได้!';
+                document.getElementById('resultSubtitle').textContent = isTie
+                    ? 'ผลโหวตเสมอกัน ไม่มีใครถูกจับได้'
+                    : (caughtImposter ? 'ทีมวาดรูปเป็นฝ่ายชนะ!' : 'ทีมโหวตพลาด ตัวปลอมเป็นฝ่ายชนะ!');
+                document.getElementById('revealWord').textContent = `${data.word} (Imposter ได้: ${data.imposterWord || '-'})`;
+                document.getElementById('revealImposter').textContent = imposterPlayer ? imposterPlayer.name : "ไม่ทราบ";
+                document.getElementById('btnPlayAgain').classList.toggle('hidden', !amIHost);
+            }
         }
 
-        function renderResult(data, amIHost) {
-            const counts = {};
-            Object.values(data.votes || {}).forEach(targetId => {
-                counts[targetId] = (counts[targetId] || 0) + 1;
-            });
-            let votedOutId = null;
-            let maxVotes = -1;
-            Object.entries(counts).forEach(([id, c]) => {
-                if (c > maxVotes) { maxVotes = c; votedOutId = id; }
-            });
+        function showWord() {
+            if (!localRoomData) return;
+            const wordDisplay = document.getElementById('wordDisplay');
+            const roleIcon = document.getElementById('roleIcon');
+            if (!wordDisplay || !roleIcon) return;
 
-            const imposterPlayer = data.players.find(p => p.id === data.imposterId);
-            const votedOutPlayer = data.players.find(p => p.id === votedOutId);
-            const teamWon = votedOutId === data.imposterId;
+            const isImposter = localRoomData.imposterId === myId;
+            if (isImposter) {
+                wordDisplay.innerHTML = `<span class="text-rose-400">Imposter! คำของคุณ: ${localRoomData.imposterWord || '-'}</span>`;
+                roleIcon.innerHTML = `<i class="fa-solid fa-user-secret text-rose-400"></i>`;
+                roleIcon.className = "w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-xl";
+            } else {
+                wordDisplay.innerHTML = `<span class="text-amber-400">${localRoomData.word || '-'}</span>`;
+                roleIcon.innerHTML = `<i class="fa-solid fa-palette text-emerald-400"></i>`;
+                roleIcon.className = "w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl";
+            }
+        }
 
-            document.getElementById('resultIcon').textContent = teamWon ? "🎉" : "😈";
-            document.getElementById('resultTitle').innerHTML = teamWon 
-                ? `<span class="text-emerald-400">ทีมจับตัวปลอมได้สำเร็จ!</span>` 
-                : `<span class="text-rose-400">Imposter หนีรอดไปได้!</span>`;
-            document.getElementById('resultSubtitle').textContent = votedOutPlayer 
-                ? `ทุกคนโหวต "${votedOutPlayer.name}" (${maxVotes} เสียง)` 
-                : "ไม่มีคะแนนโหวต";
-            document.getElementById('revealWord').textContent = data.word;
-            document.getElementById('revealImposter').textContent = imposterPlayer ? imposterPlayer.name : "ไม่ทราบ";
-            document.getElementById('btnPlayAgain').classList.toggle('hidden', !amIHost);
+        function hideWord() {
+            const wordDisplay = document.getElementById('wordDisplay');
+            const roleIcon = document.getElementById('roleIcon');
+            if (!wordDisplay || !roleIcon) return;
+            wordDisplay.innerHTML = `<span class="text-slate-400">•••••••</span>`;
+            roleIcon.innerHTML = `<i class="fa-solid fa-eye-slash text-slate-400"></i>`;
+            roleIcon.className = "w-10 h-10 rounded-xl bg-slate-700 flex items-center justify-center text-xl";
+        }
+
+        function syncToggleWordButton() {
+            const icon = document.getElementById('toggleHideIcon');
+            const text = document.getElementById('toggleHideText');
+            const btn = document.getElementById('btnToggleHideWord');
+            if (!icon || !text || !btn) return;
+
+            if (isWordPinnedVisible) {
+                icon.className = 'fa-solid fa-eye-slash';
+                text.textContent = 'ซ่อนทันที';
+                btn.className = 'select-none bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-rose-400/40';
+            } else {
+                icon.className = 'fa-solid fa-eye';
+                text.textContent = 'แสดง/ซ่อน';
+                btn.className = 'select-none bg-slate-700/90 hover:bg-slate-600 text-slate-200 text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-slate-500/40';
+            }
+        }
+
+        window.toggleWordLock = function() {
+            isWordPinnedVisible = !isWordPinnedVisible;
+            if (isWordPinnedVisible) {
+                showWord();
+            } else {
+                hideWord();
+            }
+            syncToggleWordButton();
+        };
+
+        const btnRevealWord = document.getElementById('btnRevealWord');
+        if (btnRevealWord) {
+            btnRevealWord.addEventListener('mousedown', showWord);
+            btnRevealWord.addEventListener('touchstart', (e) => { e.preventDefault(); showWord(); }, { passive: false });
+            window.addEventListener('mouseup', () => { if (!isWordPinnedVisible) hideWord(); });
+            window.addEventListener('touchend', () => { if (!isWordPinnedVisible) hideWord(); });
+            btnRevealWord.addEventListener('mouseleave', () => { if (!isWordPinnedVisible) hideWord(); });
+            btnRevealWord.addEventListener('touchcancel', () => { if (!isWordPinnedVisible) hideWord(); });
         }
 
         // --- Voting ---
