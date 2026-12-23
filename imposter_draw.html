@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Imposter Draw - วาดรูปจับผิดตัวปลอม</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Kanit & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PeerJS for Serverless Online Multiplayer -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+        }
+        .btn-glow {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 14px 0 rgba(99, 102, 241, 0.39);
+        }
+        .btn-glow:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6);
+        }
+        .btn-glow:active:not(:disabled) {
+            transform: translateY(0);
+        }
+        #drawingCanvas {
+            touch-action: none; /* Prevent scrolling while drawing */
+            cursor: crosshair;
+            background-color: #ffffff;
+            border-radius: 1rem;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .player-avatar {
+            transition: transform 0.2s;
+        }
+        .active-turn {
+            animation: pulse-ring 2s infinite;
+            border-color: #f59e0b !important;
+        }
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.5); border-radius: 3px; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- Custom Notification Toast -->
+    <div id="toast" class="fixed top-4 right-4 z-50 transform transition-all duration-300 translate-y-[-100px] opacity-0 pointer-events-none">
+        <div class="glass-panel px-5 py-3 rounded-xl flex items-center gap-3 border-l-4 border-indigo-500">
+            <i id="toastIcon" class="fa-solid fa-circle-info text-indigo-400"></i>
+            <span id="toastMsg" class="text-sm font-medium">ข้อความแจ้งเตือน</span>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="w-full max-w-4xl mx-auto">
+        
+        <!-- Header -->
+        <header class="flex items-center justify-end mb-4">
+            <div id="roomBadge" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2">
+                <span class="text-xs text-slate-400">ห้อง:</span>
+                <span id="displayRoomCode" class="font-mono font-bold text-amber-400 tracking-wider">----</span>
+                <button onclick="copyRoomCode()" class="text-slate-300 hover:text-white transition p-1" title="คัดลอกรหัสห้อง">
+                    <i class="fa-regular fa-copy"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- VIEW 1: HOME / LOGIN -->
+        <div id="viewHome" class="glass-panel rounded-3xl p-6 sm:p-10 max-w-md mx-auto text-center">
+            <div class="mb-6">
+                <div class="inline-block p-4 rounded-full bg-indigo-500/20 text-indigo-400 mb-3">
+                    <i class="fa-solid fa-paintbrush text-4xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold mb-1">ยินดีต้อนรับสู่เกมวาดรูปจับผิด</h2>
+                <p class="text-sm text-slate-400">กรอกชื่อของคุณเพื่อสร้างหรือเข้าร่วมห้องกับเพื่อน</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="text-left">
+                    <label class="block text-xs text-slate-300 mb-1 ml-1">ชื่อผู้เล่นของคุณ</label>
+                    <input type="text" id="playerNameInput" maxlength="12" placeholder="เช่น น้องหมี, โคนัน..." 
+                        class="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-600 focus:border-indigo-500 focus:outline-none text-white placeholder-slate-500 transition">
+                </div>
+
+                <button onclick="createRoom()" id="btnCreate" class="w-full btn-glow bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-plus-circle"></i> สร้างห้องใหม่
+                </button>
+
+                <div class="relative flex py-2 items-center">
+                    <div class="flex-grow border-t border-slate-700"></div>
+                    <span class="flex-shrink mx-4 text-xs text-slate-500">หรือ</span>
+                    <div class="flex-grow border-t border-slate-700"></div>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="text" id="roomCodeInput" maxlength="5" placeholder="รหัสห้อง 5 หลัก" 
+                        class="flex-1 px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-600 focus:border-amber-500 focus:outline-none text-white uppercase font-mono tracking-widest text-center placeholder-slate-500">
+                    <button onclick="joinRoom()" id="btnJoin" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-6 py-3 rounded-xl transition flex items-center gap-2">
+                        เข้าร่วม
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: LOBBY -->
+        <div id="viewLobby" class="hidden glass-panel rounded-3xl p-6 sm:p-8">
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 pb-4 border-b border-slate-700/80">
+                <div>
+                    <h2 class="text-xl font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-users text-indigo-400"></i> ห้องรอผู้เล่น
+                    </h2>
+                    <p class="text-sm text-slate-400">แชร์รหัสห้อง <span id="lobbyRoomCode" class="font-mono font-bold text-amber-400"></span> ให้เพื่อนเข้ามาได้เลย (แนะนำ 3-8 คน)</p>
+                </div>
+                <button onclick="leaveRoom()" class="text-xs text-rose-400 hover:text-rose-300 px-3 py-1.5 rounded-lg border border-rose-500/30 hover:bg-rose-500/10 transition">
+                    <i class="fa-solid fa-right-from-bracket mr-1"></i> ออกจากห้อง
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8" id="lobbyPlayerList">
+                <!-- Players injected here -->
+            </div>
+
+            <!-- Rules Summary -->
+            <div class="bg-slate-800/50 rounded-2xl p-4 mb-6 text-sm text-slate-300 border border-slate-700/50">
+                <h3 class="font-semibold text-amber-400 mb-2"><i class="fa-solid fa-book-open mr-1"></i> กติกาการเล่น:</h3>
+                <ul class="space-y-1 list-disc list-inside text-xs sm:text-sm">
+                    <li>ทุกคนจะได้คำศัพท์เดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter (ตัวปลอม)</span> ที่จะไม่รู้คำศัพท์</li>
+                    <li>ผลัดกันวาดรูปบนกระดาน <strong>คนละ 1 เส้นเท่านั้น (ห้ามยกปากกา!)</strong></li>
+                    <li>เมื่อวาดครบ 2 รอบ ทุกคนจะต้องช่วยกันโหวตว่าใครคือตัวปลอม</li>
+                </ul>
+            </div>
+
+            <div class="flex justify-center">
+                <button id="btnStartGame" onclick="startGame()" class="hidden btn-glow bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold px-10 py-3.5 rounded-xl text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-play"></i> เริ่มเกมเลย!
+                </button>
+                <div id="waitingHostMsg" class="text-slate-400 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-spinner fa-spin text-indigo-400"></i> กำลังรอหัวหน้าห้องกดเริ่มเกม...
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: GAMEPLAY (DRAWING / VOTING / RESULT) -->
+        <div id="viewGame" class="hidden space-y-4">
+            
+            <!-- Role & Word Banner -->
+            <div class="glass-panel rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div id="roleIcon" class="w-10 h-10 rounded-xl bg-slate-700 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-eye"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">บทบาท & คำศัพท์ของคุณ</div>
+                        <div id="wordDisplay" class="font-bold text-lg tracking-wide text-white">กำลังโหลด...</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="text-right">
+                        <div class="text-xs text-slate-400">สถานะ</div>
+                        <div id="turnStatusText" class="font-semibold text-sm text-amber-400">กำลังวาด...</div>
+                    </div>
+                    <div id="roundBadge" class="bg-indigo-500/20 border border-indigo-500/40 px-3 py-1 rounded-xl text-xs font-bold text-indigo-300">
+                        รอบ 1/2
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Game Layout: Canvas + Sidebar -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                
+                <!-- Left: Canvas Area -->
+                <div class="lg:col-span-2 glass-panel rounded-3xl p-3 sm:p-4 flex flex-col">
+                    <div class="relative w-full aspect-[4/3] sm:aspect-[16/11] bg-white rounded-2xl overflow-hidden shadow-inner">
+                        <canvas id="drawingCanvas" class="w-full h-full block"></canvas>
+                        
+                        <!-- Overlay when NOT your turn -->
+                        <div id="canvasOverlay" class="absolute inset-0 bg-slate-900/5 pointer-events-none flex items-end justify-center p-3">
+                            <span id="canvasHint" class="bg-slate-900/80 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm">
+                                รอถึงตาของคุณ...
+                            </span>
+                        </div>
+
+                        <!-- Voting Overlay -->
+                        <div id="votingOverlay" class="hidden absolute inset-0 bg-slate-900/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-20">
+                            <h3 class="text-2xl font-bold text-amber-400 mb-1"><i class="fa-solid fa-gavel mr-2"></i>ถึงเวลาโหวตแล้ว!</h3>
+                            <p class="text-sm text-slate-300 mb-4">ใครคือ Imposter ที่วาดรูปมั่วๆ? เลือกโหวตเลย</p>
+                            <div id="votingGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full max-w-md">
+                                <!-- Vote buttons injected here -->
+                            </div>
+                            <p id="voteWaitingText" class="hidden mt-4 text-emerald-400 text-sm font-medium">
+                                <i class="fa-solid fa-check-circle mr-1"></i> โหวตแล้ว! กำลังรอเพื่อนคนอื่นโหวต...
+                            </p>
+                        </div>
+
+                        <!-- Result Overlay -->
+                        <div id="resultOverlay" class="hidden absolute inset-0 bg-slate-900/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-30">
+                            <div id="resultIcon" class="text-5xl mb-3">🎉</div>
+                            <h3 id="resultTitle" class="text-2xl sm:text-3xl font-bold mb-2">ผลลัพธ์</h3>
+                            <p id="resultSubtitle" class="text-slate-300 text-sm sm:text-base mb-4"></p>
+                            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 w-full max-w-sm mb-6">
+                                <div class="text-xs text-slate-400 mb-1">คำศัพท์ที่แท้จริงคือ</div>
+                                <div id="revealWord" class="text-xl font-bold text-amber-400 mb-3"></div>
+                                <div class="text-xs text-slate-400 mb-1">Imposter ตัวจริงคือ</div>
+                                <div id="revealImposter" class="text-lg font-bold text-rose-400"></div>
+                            </div>
+                            <div class="flex gap-3">
+                                <button id="btnPlayAgain" onclick="playAgain()" class="hidden btn-glow bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-6 py-2.5 rounded-xl transition">
+                                    <i class="fa-solid fa-rotate-right mr-1"></i> เล่นอีกครั้ง
+                                </button>
+                                <button onclick="leaveRoom()" class="bg-slate-700 hover:bg-slate-600 text-white font-medium px-6 py-2.5 rounded-xl transition">
+                                    กลับหน้าหลัก
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Drawing Toolbar -->
+                    <div id="drawToolbar" class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 text-slate-300">
+                            <span class="inline-block w-3 h-3 rounded-full" id="myColorDot" style="background-color:#ef4444;"></span>
+                            <span>สีปากกาของคุณ (ลาก 1 เส้นห้ามยกนิ้ว)</span>
+                        </div>
+                        <button id="btnFinishStrokeEarly" onclick="passTurnManually()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">
+                            ข้ามตา
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right: Players List -->
+                <div class="glass-panel rounded-3xl p-4 flex flex-col">
+                    <h3 class="font-bold text-sm text-slate-300 mb-3 flex items-center justify-between">
+                        <span><i class="fa-solid fa-users mr-2 text-indigo-400"></i>รายชื่อผู้เล่น</span>
+                        <span id="playerCountBadge" class="bg-slate-700 px-2 py-0.5 rounded-full text-xs">0</span>
+                    </h3>
+                    <div id="gamePlayerList" class="space-y-2 overflow-y-auto max-h-[300px] lg:max-h-[400px] pr-1">
+                        <!-- Player cards injected here -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- PeerJS Multiplayer Script (ไม่ต้องใช้ Firebase!) -->
+    <script>
+        // --- Game & Network Setup (PeerJS P2P) ---
+        const PEER_PREFIX = 'imposter-draw-th-';
+        let peer = null;
+        let myId = null;
+        let myName = '';
+        let isHost = false;
+        let hostConn = null;        // สำหรับฝั่งผู้เล่นเชื่อมต่อหาหัวหน้าห้อง
+        let clientConns = {};       // สำหรับฝั่งหัวหน้าห้องเก็บการเชื่อมต่อของผู้เล่นทุกคน
+        let currentRoomCode = null;
+        let localRoomData = null;
+
+        // Word List (หมวดหมู่ภาษาไทยสนุกๆ)
+        const WORD_BANK = [
+            "ช้าง", "แมว", "เต่า", "ยีราฟ", "เพนกวิน", "ปลาหมึก", "ไดโนเสาร์",
+            "พิซซ่า", "ไอศกรีม", "แฮมเบอร์เกอร์", "ทุเรียน", "แตงโม", "ก๋วยเตี๋ยว",
+            "จักรยาน", "เครื่องบิน", "จรวด", "เรือดำน้ำ", "รถตุ๊กตุ๊ก",
+            "ต้นคริสต์มาส", "ภูเขาไฟ", "รุ้งกินน้ำ", "หอไอเฟล", "ปราสาท", "ผีเสื้อ",
+            "แว่นตา", "กีตาร์", "กล้องถ่ายรูป", "ร่ม", "รองเท้าแตะ", "นาฬิกา"
+        ];
+
+        const PLAYER_COLORS = [
+            "#ef4444", "#3b82f6", "#10b981", "#f59e0b", 
+            "#8b5cf6", "#ec4899", "#06b6d4", "#f97316"
+        ];
+
+        // Canvas variables
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        let currentStroke = [];
+        let hasDrawnThisTurn = false;
+
+        // --- UI Helpers ---
+        function switchView(viewId) {
+            ['viewHome', 'viewLobby', 'viewGame'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', id !== viewId);
+            });
+            const roomBadge = document.getElementById('roomBadge');
+            if (roomBadge) {
+                roomBadge.classList.toggle('hidden', viewId === 'viewHome');
+            }
+            if (viewId === 'viewGame') {
+                setTimeout(resizeCanvas, 50);
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastIcon = document.getElementById('toastIcon');
+            if (!toast || !toastMsg || !toastIcon) return;
+
+            toastMsg.textContent = msg;
+            if (type === 'error') {
+                toastIcon.className = 'fa-solid fa-circle-exclamation text-rose-400';
+            } else if (type === 'success') {
+                toastIcon.className = 'fa-solid fa-circle-check text-emerald-400';
+            } else {
+                toastIcon.className = 'fa-solid fa-circle-info text-indigo-400';
+            }
+
+            toast.classList.remove('translate-y-[-100px]', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-[-100px]', 'opacity-0');
+            }, 3500);
+        }
+
+        window.copyRoomCode = function() {
+            if (!currentRoomCode) return;
+            const el = document.createElement('textarea');
+            el.value = currentRoomCode;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            showToast("คัดลอกรหัสห้อง " + currentRoomCode + " แล้ว!", "success");
+        };
+
+        function generateCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 5; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+            return code;
+        }
+
+        function setButtonsLoading(loading) {
+            const btnCreate = document.getElementById('btnCreate');
+            const btnJoin = document.getElementById('btnJoin');
+            if (btnCreate) btnCreate.disabled = loading;
+            if (btnJoin) btnJoin.disabled = loading;
+        }
+
+        // --- Host Broadcast Helper ---
+        function broadcastState() {
+            if (!isHost || !localRoomData) return;
+            Object.values(clientConns).forEach(conn => {
+                if (conn.open) {
+                    conn.send({ type: 'state', data: localRoomData });
+                }
+            });
+            renderGameState(localRoomData);
+        }
+
+        function handleHostMessage(senderId, msg) {
+            if (!isHost || !localRoomData) return;
+
+            if (msg.type === 'join') {
+                if (localRoomData.status !== 'lobby') {
+                    const c = clientConns[senderId];
+                    if (c && c.open) c.send({ type: 'error', message: 'ห้องนี้เริ่มเกมไปแล้ว ไม่สามารถเข้าร่วมได้' });
+                    return;
+                }
+                const exists = localRoomData.players.find(p => p.id === senderId);
+                if (!exists) {
+                    const color = PLAYER_COLORS[localRoomData.players.length % PLAYER_COLORS.length];
+                    localRoomData.players.push({ id: senderId, name: msg.name, color: color });
+                    broadcastState();
+                }
+            } else if (msg.type === 'stroke') {
+                if (localRoomData.status !== 'drawing') return;
+                const activePlayer = localRoomData.players[localRoomData.turnIndex % localRoomData.players.length];
+                if (!activePlayer || activePlayer.id !== senderId) return;
+
+                const totalPlayers = localRoomData.players.length;
+                const nextTurnIndex = localRoomData.turnIndex + 1;
+                const nextRound = Math.floor(nextTurnIndex / totalPlayers) + 1;
+                const isFinished = nextRound > localRoomData.maxRounds;
+
+                localRoomData.strokes.push({
+                    playerId: senderId,
+                    color: activePlayer.color,
+                    points: (msg.points || []).slice(0, 300)
+                });
+                localRoomData.turnIndex = nextTurnIndex;
+                localRoomData.round = isFinished ? localRoomData.maxRounds : nextRound;
+                localRoomData.status = isFinished ? 'voting' : 'drawing';
+                broadcastState();
+            } else if (msg.type === 'vote') {
+                if (localRoomData.status !== 'voting') return;
+                localRoomData.votes[senderId] = msg.targetId;
+                if (Object.keys(localRoomData.votes).length >= localRoomData.players.length) {
+                    localRoomData.status = 'result';
+                }
+                broadcastState();
+            }
+        }
+
+        // --- Room Actions ---
+        window.createRoom = function() {
+            const name = document.getElementById('playerNameInput').value.trim();
+            if (!name) return showToast("กรุณากรอกชื่อผู้เล่นก่อนครับ", "error");
+
+            cleanupNetwork();
+            myName = name;
+            isHost = true;
+            const code = generateCode();
+            currentRoomCode = code;
+            setButtonsLoading(true);
+            showToast("กำลังสร้างห้องออนไลน์...", "info");
+
+            peer = new Peer(PEER_PREFIX + code);
+
+            peer.on('open', (id) => {
+                myId = id;
+                setButtonsLoading(false);
+                document.getElementById('displayRoomCode').textContent = code;
+                document.getElementById('lobbyRoomCode').textContent = code;
+
+                localRoomData = {
+                    code: code,
+                    hostId: myId,
+                    status: 'lobby', // lobby | drawing | voting | result
+                    players: [{ id: myId, name: myName, color: PLAYER_COLORS[0] }],
+                    word: '',
+                    imposterId: '',
+                    turnIndex: 0,
+                    round: 1,
+                    maxRounds: 2,
+                    strokes: [],
+                    votes: {}
+                };
+                showToast("สร้างห้อง " + code + " สำเร็จ!", "success");
+                renderGameState(localRoomData);
+            });
+
+            peer.on('connection', (conn) => {
+                clientConns[conn.peer] = conn;
+                conn.on('data', (msg) => {
+                    handleHostMessage(conn.peer, msg);
+                });
+                conn.on('close', () => {
+                    delete clientConns[conn.peer];
+                    if (localRoomData && localRoomData.status === 'lobby') {
+                        localRoomData.players = localRoomData.players.filter(p => p.id !== conn.peer);
+                        broadcastState();
+                    }
+                });
+            });
+
+            peer.on('error', (err) => {
+                setButtonsLoading(false);
+                console.error("Peer host error:", err);
+                if (err.type === 'unavailable-id') {
+                    showToast("รหัสห้องซ้ำ กรุณากดสร้างห้องใหม่อีกครั้ง", "error");
+                } else {
+                    showToast("เชื่อมต่อไม่สำเร็จ: " + err.type, "error");
+                }
+            });
+        };
+
+        window.joinRoom = function() {
+            const name = document.getElementById('playerNameInput').value.trim();
+            const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+            if (!name) return showToast("กรุณากรอกชื่อผู้เล่นก่อนครับ", "error");
+            if (code.length < 4) return showToast("กรุณากรอกรหัสห้องให้ถูกต้อง", "error");
+
+            cleanupNetwork();
+            myName = name;
+            isHost = false;
+            currentRoomCode = code;
+            setButtonsLoading(true);
+            showToast("กำลังค้นหาห้อง " + code + "...", "info");
+
+            peer = new Peer();
+
+            peer.on('open', (id) => {
+                myId = id;
+                hostConn = peer.connect(PEER_PREFIX + code, { reliable: true });
+
+                hostConn.on('open', () => {
+                    setButtonsLoading(false);
+                    document.getElementById('displayRoomCode').textContent = code;
+                    document.getElementById('lobbyRoomCode').textContent = code;
+                    hostConn.send({ type: 'join', name: myName });
+                });
+
+                hostConn.on('data', (msg) => {
+                    if (msg.type === 'state') {
+                        localRoomData = msg.data;
+                        renderGameState(localRoomData);
+                    } else if (msg.type === 'error') {
+                        showToast(msg.message, "error");
+                        leaveRoom();
+                    }
+                });
+
+                hostConn.on('close', () => {
+                    if (currentRoomCode) {
+                        showToast("หัวหน้าห้องปิดห้องหรือหลุดการเชื่อมต่อแล้ว", "error");
+                        leaveRoom();
+                    }
+                });
+            });
+
+            peer.on('error', (err) => {
+                setButtonsLoading(false);
+                console.error("Peer client error:", err);
+                if (err.type === 'peer-unavailable') {
+                    showToast("ไม่พบห้องรหัส " + code + " กรุณาตรวจสอบอีกครั้ง", "error");
+                } else {
+                    showToast("เข้าร่วมห้องไม่สำเร็จ: " + err.type, "error");
+                }
+            });
+        };
+
+        function cleanupNetwork() {
+            if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+            Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
+            clientConns = {};
+            if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+        }
+
+        window.leaveRoom = function() {
+            currentRoomCode = null;
+            localRoomData = null;
+            isHost = false;
+            cleanupNetwork();
+            setButtonsLoading(false);
+            switchView('viewHome');
+        };
+
+        window.startGame = function() {
+            if (!isHost || !localRoomData) return;
+            if (localRoomData.players.length < 2) {
+                return showToast("ต้องมีผู้เล่นอย่างน้อย 2 คนขึ้นไป (แนะนำ 3+ คน)", "error");
+            }
+            const word = WORD_BANK[Math.floor(Math.random() * WORD_BANK.length)];
+            const imposter = localRoomData.players[Math.floor(Math.random() * localRoomData.players.length)];
+
+            localRoomData.status = 'drawing';
+            localRoomData.word = word;
+            localRoomData.imposterId = imposter.id;
+            localRoomData.turnIndex = 0;
+            localRoomData.round = 1;
+            localRoomData.strokes = [];
+            localRoomData.votes = {};
+            broadcastState();
+        };
+
+        window.playAgain = function() {
+            if (!isHost || !localRoomData) return;
+            window.startGame();
+        };
+
+        // --- Render State ---
+        function renderGameState(data) {
+            const amIHost = data.hostId === myId;
+            const myPlayer = data.players.find(p => p.id === myId);
+
+            if (data.status === 'lobby') {
+                switchView('viewLobby');
+                const list = document.getElementById('lobbyPlayerList');
+                list.innerHTML = data.players.map(p => `
+                    <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 flex flex-col items-center text-center relative">
+                        ${p.id === data.hostId ? '<span class="absolute top-1.5 right-2 text-amber-400 text-xs" title="หัวหน้าห้อง"><i class="fa-solid fa-crown"></i></span>' : ''}
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold mb-2 shadow-md" style="background-color: ${p.color}">
+                            ${p.name.charAt(0).toUpperCase()}
+                        </div>
+                        <span class="text-sm font-medium truncate w-full">${p.name}</span>
+                        ${p.id === myId ? '<span class="text-[10px] text-indigo-400">(คุณ)</span>' : ''}
+                    </div>
+                `).join('');
+
+                document.getElementById('btnStartGame').classList.toggle('hidden', !amIHost);
+                document.getElementById('waitingHostMsg').classList.toggle('hidden', amIHost);
+                return;
+            }
+
+            // Active Game Views
+            switchView('viewGame');
+
+            // Word & Role
+            const isImposter = data.imposterId === myId;
+            const wordDisplay = document.getElementById('wordDisplay');
+            const roleIcon = document.getElementById('roleIcon');
+            if (isImposter) {
+                wordDisplay.innerHTML = `<span class="text-rose-400">คุณคือ IMPOSTER! (เนียนวาดตามเพื่อน)</span>`;
+                roleIcon.innerHTML = `<i class="fa-solid fa-user-secret text-rose-400"></i>`;
+                roleIcon.className = "w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-xl";
+            } else {
+                wordDisplay.innerHTML = `คำศัพท์: <span class="text-emerald-400">${data.word}</span>`;
+                roleIcon.innerHTML = `<i class="fa-solid fa-palette text-emerald-400"></i>`;
+                roleIcon.className = "w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl";
+            }
+
+            if (myPlayer) {
+                document.getElementById('myColorDot').style.backgroundColor = myPlayer.color;
+            }
+
+            // Players Sidebar
+            document.getElementById('playerCountBadge').textContent = data.players.length;
+            const activePlayer = data.players[data.turnIndex % data.players.length];
+            const gamePlayerList = document.getElementById('gamePlayerList');
+            gamePlayerList.innerHTML = data.players.map((p, idx) => {
+                const isTurn = data.status === 'drawing' && (idx === (data.turnIndex % data.players.length));
+                const hasVoted = data.votes && data.votes[p.id];
+                return `
+                    <div class="p-2.5 rounded-xl border ${isTurn ? 'active-turn bg-amber-500/10 border-amber-500' : 'bg-slate-800/60 border-slate-700/60'} flex items-center justify-between transition">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0" style="background-color: ${p.color}">
+                                ${p.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div class="truncate">
+                                <div class="text-sm font-medium truncate">${p.name} ${p.id === myId ? '<span class="text-xs text-indigo-400">(คุณ)</span>' : ''}</div>
+                                ${isTurn ? '<div class="text-[10px] text-amber-400 font-semibold">กำลังวาดเส้น...</div>' : ''}
+                            </div>
+                        </div>
+                        ${data.status === 'voting' && hasVoted ? '<i class="fa-solid fa-check text-emerald-400 text-xs"></i>' : ''}
+                    </div>
+                `;
+            }).join('');
+
+            // Status & Overlays
+            document.getElementById('roundBadge').textContent = `รอบ ${Math.min(data.round, data.maxRounds)}/${data.maxRounds}`;
+            const isMyTurn = data.status === 'drawing' && activePlayer && activePlayer.id === myId;
+            
+            document.getElementById('turnStatusText').textContent = 
+                data.status === 'drawing' ? (isMyTurn ? "ตาของคุณแล้ว! ลาก 1 เส้น" : `ตาของ ${activePlayer?.name || ''}`) :
+                data.status === 'voting' ? "กำลังโหวตหาตัวปลอม" : "จบเกม";
+
+            document.getElementById('canvasHint').textContent = isMyTurn 
+                ? "✏️ แตะแล้วลากวาด 1 เส้น (ห้ามยกปากกาจนกว่าจะเสร็จ)" 
+                : `กำลังรอ ${activePlayer?.name || ''} วาดรูป...`;
+
+            document.getElementById('btnFinishStrokeEarly').classList.toggle('hidden', !isMyTurn);
+
+            // Redraw all strokes
+            redrawAllStrokes(data.strokes || []);
+
+            // Voting UI
+            const votingOverlay = document.getElementById('votingOverlay');
+            votingOverlay.classList.toggle('hidden', data.status !== 'voting');
+            if (data.status === 'voting') {
+                const alreadyVoted = data.votes && data.votes[myId];
+                document.getElementById('voteWaitingText').classList.toggle('hidden', !alreadyVoted);
+                const grid = document.getElementById('votingGrid');
+                grid.innerHTML = data.players.map(p => {
+                    const isSelf = p.id === myId;
+                    return `
+                        <button onclick="castVote('${p.id}')" ${alreadyVoted || isSelf ? 'disabled' : ''} 
+                            class="p-3 rounded-xl border transition flex flex-col items-center gap-1
+                            ${alreadyVoted && data.votes[myId] === p.id ? 'bg-amber-500/30 border-amber-400' : 'bg-slate-800/90 border-slate-600 hover:border-amber-400 hover:bg-slate-700'}
+                            ${alreadyVoted || isSelf ? 'opacity-60 cursor-not-allowed' : ''}">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold" style="background-color:${p.color}">${p.name.charAt(0).toUpperCase()}</div>
+                            <span class="text-xs font-medium truncate w-full">${p.name} ${isSelf ? '(คุณ)' : ''}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // Result UI
+            const resultOverlay = document.getElementById('resultOverlay');
+            resultOverlay.classList.toggle('hidden', data.status !== 'result');
+            if (data.status === 'result') {
+                renderResult(data, amIHost);
+            }
+
+            hasDrawnThisTurn = false;
+        }
+
+        function renderResult(data, amIHost) {
+            const counts = {};
+            Object.values(data.votes || {}).forEach(targetId => {
+                counts[targetId] = (counts[targetId] || 0) + 1;
+            });
+            let votedOutId = null;
+            let maxVotes = -1;
+            Object.entries(counts).forEach(([id, c]) => {
+                if (c > maxVotes) { maxVotes = c; votedOutId = id; }
+            });
+
+            const imposterPlayer = data.players.find(p => p.id === data.imposterId);
+            const votedOutPlayer = data.players.find(p => p.id === votedOutId);
+            const teamWon = votedOutId === data.imposterId;
+
+            document.getElementById('resultIcon').textContent = teamWon ? "🎉" : "😈";
+            document.getElementById('resultTitle').innerHTML = teamWon 
+                ? `<span class="text-emerald-400">ทีมจับตัวปลอมได้สำเร็จ!</span>` 
+                : `<span class="text-rose-400">Imposter หนีรอดไปได้!</span>`;
+            document.getElementById('resultSubtitle').textContent = votedOutPlayer 
+                ? `ทุกคนโหวต "${votedOutPlayer.name}" (${maxVotes} เสียง)` 
+                : "ไม่มีคะแนนโหวต";
+            document.getElementById('revealWord').textContent = data.word;
+            document.getElementById('revealImposter').textContent = imposterPlayer ? imposterPlayer.name : "ไม่ทราบ";
+            document.getElementById('btnPlayAgain').classList.toggle('hidden', !amIHost);
+        }
+
+        // --- Voting ---
+        window.castVote = function(targetId) {
+            if (!localRoomData || localRoomData.status !== 'voting') return;
+            if (isHost) {
+                handleHostMessage(myId, { type: 'vote', targetId: targetId });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'vote', targetId: targetId });
+            }
+        };
+
+        // --- Canvas Drawing Logic (1 Continuous Stroke) ---
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            if (localRoomData && localRoomData.strokes) {
+                redrawAllStrokes(localRoomData.strokes);
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function redrawAllStrokes(strokes) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = Math.max(3, canvas.width * 0.008);
+
+            strokes.forEach(stroke => {
+                if (!stroke.points || stroke.points.length < 2) return;
+                ctx.beginPath();
+                ctx.strokeStyle = stroke.color || '#000000';
+                stroke.points.forEach((pt, idx) => {
+                    const x = pt.x * canvas.width;
+                    const y = pt.y * canvas.height;
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            });
+        }
+
+        function getNormalizedPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+                y: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+            };
+        }
+
+        function startDraw(e) {
+            if (!localRoomData || localRoomData.status !== 'drawing' || hasDrawnThisTurn) return;
+            const activePlayer = localRoomData.players[localRoomData.turnIndex % localRoomData.players.length];
+            if (!activePlayer || activePlayer.id !== myId) return;
+
+            e.preventDefault();
+            isDrawing = true;
+            currentStroke = [getNormalizedPos(e)];
+            ctx.beginPath();
+            ctx.strokeStyle = activePlayer.color;
+            ctx.lineWidth = Math.max(3, canvas.width * 0.008);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.moveTo(currentStroke[0].x * canvas.width, currentStroke[0].y * canvas.height);
+        }
+
+        function moveDraw(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+            const pt = getNormalizedPos(e);
+            currentStroke.push(pt);
+            ctx.lineTo(pt.x * canvas.width, pt.y * canvas.height);
+            ctx.stroke();
+        }
+
+        function endDraw(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+            isDrawing = false;
+            hasDrawnThisTurn = true;
+
+            if (currentStroke.length < 2) {
+                hasDrawnThisTurn = false;
+                return;
+            }
+            submitStroke(currentStroke);
+            currentStroke = [];
+        }
+
+        function submitStroke(points) {
+            if (isHost) {
+                handleHostMessage(myId, { type: 'stroke', points: points });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'stroke', points: points });
+            }
+        }
+
+        window.passTurnManually = function() {
+            submitStroke([]);
+        };
+
+        // Mouse & Touch Events
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', moveDraw);
+        window.addEventListener('mouseup', endDraw);
+
+        canvas.addEventListener('touchstart', startDraw, { passive: false });
+        canvas.addEventListener('touchmove', moveDraw, { passive: false });
+        window.addEventListener('touchend', endDraw, { passive: false });
+    </script>
+</body>
+</html>
