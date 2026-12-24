@@ -1697,9 +1697,7 @@
                 if (isGuessPhase) {
                     const guessTitleEl = imposterGuessOverlay.querySelector('h3');
                     if (guessTitleEl) {
-                        guessTitleEl.innerHTML = data.caughtImposter
-                            ? '<i class="fa-solid fa-user-secret mr-2"></i>Imposter โดนจับได้แล้ว!'
-                            : '<i class="fa-solid fa-user-secret mr-2"></i>Imposter ชนะ Imposter ทายคำศัพท์!';
+                        guessTitleEl.innerHTML = '<i class="fa-solid fa-user-secret mr-2"></i>Imposter ชนะ Imposter ทายคำศัพท์!';
                     }
                     const imposterIds = Array.isArray(data.imposterIds) && data.imposterIds.length
                         ? data.imposterIds
