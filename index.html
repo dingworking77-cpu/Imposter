@@ -152,6 +152,7 @@
                         <span id="playerNameBadge" class="text-[11px] bg-rose-500/20 border border-rose-500/40 text-rose-300 px-2 py-0.5 rounded-full transition-colors">จำเป็นต้องกรอก</span>
                     </label>
                     <input type="text" id="playerNameInput" maxlength="12" placeholder="เช่น น้องหมี, โคนัน... (จำเป็น)" 
+                        autocomplete="off"
                         oninput="updateNameInputStyle()"
                         class="w-full px-4 py-3 rounded-xl bg-rose-950/35 border-2 border-rose-500 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/40 focus:outline-none text-white placeholder-rose-300/60 transition">
                 </div>
@@ -170,6 +171,7 @@
                 <div id="joinRoomSection" class="hidden pt-2 space-y-2 border-t border-slate-700/70">
                     <div class="flex gap-2">
                         <input type="text" id="roomCodeInput" maxlength="5" placeholder="รหัสห้อง 5 หลัก" 
+                            autocomplete="off"
                             onkeydown="if(event.key==='Enter') joinRoom()"
                             class="flex-1 px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-600 focus:border-amber-500 focus:outline-none text-white uppercase font-mono tracking-widest text-center placeholder-slate-500">
                         <button onclick="joinRoom()" id="btnJoin" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-5 py-3 rounded-xl transition flex items-center gap-2 shrink-0">
@@ -382,6 +384,7 @@
                             <p class="text-sm text-slate-300 mb-4">โอกาสสุดท้าย! ให้ Imposter พิมพ์ทายคำศัพท์จริง (ตอบถูกได้ +1 คะแนน)</p>
                             <div id="imposterGuessForm" class="hidden w-full max-w-xs space-y-3">
                                 <input type="text" id="imposterGuessInput" placeholder="พิมพ์คำตอบที่คิดว่าถูกต้อง..."
+                                    autocomplete="off"
                                     oninput="updateImposterGuessSuggestions()"
                                     onkeydown="if(event.key==='Enter') submitImposterGuess()"
                                     class="w-full px-4 py-3 rounded-xl bg-slate-800 border border-rose-500/50 focus:border-amber-400 focus:outline-none text-white text-center placeholder-slate-500">
@@ -426,6 +429,7 @@
                         </div>
                         <div id="clueInputBar" class="hidden flex gap-2 pt-2 border-t border-slate-700/70">
                             <input type="text" id="clueInput" maxlength="80" placeholder="พิมพ์คำใบ้อะไรก็ได้..."
+                                autocomplete="off"
                                 onkeydown="if(event.key==='Enter') submitClue()"
                                 class="flex-1 px-4 py-2.5 rounded-xl bg-slate-800 border border-fuchsia-500/50 focus:border-fuchsia-400 focus:outline-none text-white text-sm placeholder-slate-500">
                             <button onclick="submitClue()" class="btn-glow bg-gradient-to-r from-fuchsia-500 to-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm shrink-0">
@@ -2093,6 +2097,42 @@
         canvas.addEventListener('touchstart', startDraw, { passive: false });
         canvas.addEventListener('touchmove', moveDraw, { passive: false });
         window.addEventListener('touchend', endDraw, { passive: false });
+
+        // Lobby Dropdown Toggles
+        window.toggleRulesDropdown = function() {
+            const content = document.getElementById('rulesDropdownContent');
+            const chevron = document.getElementById('rulesChevron');
+            if (!content) return;
+            const isHidden = content.classList.toggle('hidden');
+            if (chevron) chevron.classList.toggle('rotate-180', !isHidden);
+        };
+
+        window.toggleScoringDropdown = function() {
+            const content = document.getElementById('scoringDropdownContent');
+            const chevron = document.getElementById('scoringChevron');
+            if (!content) return;
+            const isHidden = content.classList.toggle('hidden');
+            if (chevron) chevron.classList.toggle('rotate-180', !isHidden);
+        };
+
+        window.toggleWordListDropdown = function() {
+            const content = document.getElementById('wordListDropdownContent');
+            const chevron = document.getElementById('wordListChevron');
+            if (!content) return;
+            const isHidden = content.classList.toggle('hidden');
+            if (chevron) chevron.classList.toggle('rotate-180', !isHidden);
+            if (!isHidden && !content.dataset.loaded) {
+                content.innerHTML = Object.entries(WORD_CATEGORIES).map(([cat, words]) => `
+                    <div>
+                        <div class="text-xs font-bold text-cyan-300 mb-1">${cat} (${words.length} คำ)</div>
+                        <div class="flex flex-wrap gap-1">
+                            ${words.map(w => `<span class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[11px] text-slate-200">${w}</span>`).join('')}
+                        </div>
+                    </div>
+                `).join('');
+                content.dataset.loaded = '1';
+            }
+        };
     </script>
 </body>
 </html>
