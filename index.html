@@ -801,13 +801,9 @@
                         : (localRoomData.imposterId ? [localRoomData.imposterId] : []);
                     const caughtImposter = !isTie && imposterIds.includes(votedOutId);
 
-                    if (caughtImposter) {
-                        localRoomData.imposterGuesses = {};
-                        localRoomData.status = 'imposter_guess';
-                    } else {
-                        applyRoundScores(localRoomData);
-                        localRoomData.status = 'result';
-                    }
+                    localRoomData.caughtImposter = caughtImposter;
+                    localRoomData.imposterGuesses = {};
+                    localRoomData.status = 'imposter_guess';
                 }
                 broadcastState();
             } else if (msg.type === 'imposter_guess') {
@@ -1484,14 +1480,21 @@
             const canvasBoardContainer = document.getElementById('canvasBoardContainer');
             const clueBoardContainer = document.getElementById('clueBoardContainer');
             const drawToolbar = document.getElementById('drawToolbar');
-            if (canvasBoardContainer) canvasBoardContainer.classList.toggle('hidden', isClueMode);
-            if (clueBoardContainer) {
-                clueBoardContainer.classList.toggle('hidden', !isClueMode);
-                clueBoardContainer.style.display = isClueMode ? 'flex' : 'none';
+            const isOverlayPhase = data.status === 'voting' && isVotingModalOpen || data.status === 'imposter_guess' || data.status === 'result';
+            if (canvasBoardContainer) {
+                canvasBoardContainer.classList.toggle('hidden', isClueMode && !isOverlayPhase);
             }
-            if (drawToolbar) drawToolbar.classList.toggle('hidden', isClueMode);
-
-            if (isClueMode && clueBoardContainer) {
+            if (clueBoardContainer) {
+                const showClueBoard = isClueMode && !isOverlayPhase;
+                clueBoardContainer.classList.toggle('hidden', !showClueBoard);
+                clueBoardContainer.style.display = showClueBoard ? 'flex' : 'none';
+            }
+            if (drawToolbar) drawToolbar.classList.toggle('hidden', isClueMode || isOverlayPhase);
+            const canvasEl = document.getElementById('drawingCanvas');
+            const canvasOverlayEl = document.getElementById('canvasOverlay');
+            if (canvasEl) canvasEl.classList.toggle('hidden', isClueMode);
+            if (canvasOverlayEl) canvasOverlayEl.classList.toggle('hidden', isClueMode);
+            if (isClueMode) {
                 const clueFeed = document.getElementById('clueFeed');
                 const clueInputBar = document.getElementById('clueInputBar');
                 const clueTurnHint = document.getElementById('clueTurnHint');
@@ -1604,6 +1607,12 @@
                 const isGuessPhase = data.status === 'imposter_guess';
                 imposterGuessOverlay.classList.toggle('hidden', !isGuessPhase);
                 if (isGuessPhase) {
+                    const guessTitleEl = imposterGuessOverlay.querySelector('h3');
+                    if (guessTitleEl) {
+                        guessTitleEl.innerHTML = data.caughtImposter
+                            ? '<i class="fa-solid fa-user-secret mr-2"></i>Imposter โดนจับได้แล้ว!'
+                            : '<i class="fa-solid fa-user-secret mr-2"></i>Imposter ทายคำศัพท์!';
+                    }
                     const imposterIds = Array.isArray(data.imposterIds) && data.imposterIds.length
                         ? data.imposterIds
                         : (data.imposterId ? [data.imposterId] : []);
