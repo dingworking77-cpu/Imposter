@@ -1839,6 +1839,27 @@
             syncToggleWordButton();
         };
 
+        window.openVotingOverlay = function() {
+            if (!localRoomData || localRoomData.status !== 'voting') return;
+            isVotingModalOpen = true;
+            renderGameState(localRoomData);
+        };
+
+        window.submitSelectedVotes = function() {
+            if (!localRoomData || localRoomData.status !== 'voting') return;
+            const requiredVotes = getRequiredVoteCount(localRoomData);
+            if (selectedVoteTargets.length !== requiredVotes) {
+                return showToast(`กรุณาเลือกผู้ต้องสงสัยให้ครบ ${requiredVotes} คนครับ`, "error");
+            }
+            const targets = [...selectedVoteTargets];
+            selectedVoteTargets = [];
+            if (isHost) {
+                handleHostMessage(myId, { type: 'vote', targetIds: targets });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'vote', targetIds: targets });
+            }
+        };
+
         window.toggleVoteSelection = function(targetId) {
             if (!localRoomData || localRoomData.status !== 'voting' || targetId === myId) return;
             const myVoteEntry = localRoomData.votes ? localRoomData.votes[myId] : null;
