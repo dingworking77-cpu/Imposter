@@ -1618,7 +1618,13 @@
             const canvasBoardContainer = document.getElementById('canvasBoardContainer');
             const clueBoardContainer = document.getElementById('clueBoardContainer');
             const drawToolbar = document.getElementById('drawToolbar');
-            const isOverlayPhase = data.status === 'voting' && isVotingModalOpen || data.status === 'imposter_guess' || data.status === 'result';
+            const imposterIdsForOverlay = Array.isArray(data.imposterIds) && data.imposterIds.length
+                ? data.imposterIds
+                : (data.imposterId ? [data.imposterId] : []);
+            const amIImposterForOverlay = imposterIdsForOverlay.includes(myId);
+            const isOverlayPhase = (data.status === 'voting' && isVotingModalOpen)
+                || (data.status === 'imposter_guess' && amIImposterForOverlay)
+                || data.status === 'result';
             if (canvasBoardContainer) {
                 canvasBoardContainer.classList.toggle('hidden', isClueMode && !isOverlayPhase);
             }
@@ -1740,29 +1746,27 @@
                 document.getElementById('canvasHint').textContent = "วาดครบแล้ว! กดปุ่ม \"โหวต\" ด้านล่างเพื่อเริ่มโหวต";
             }
 
-            // Imposter Guess UI
+            // Imposter Guess UI (แสดงเฉพาะผู้เล่นที่เป็น Imposter เท่านั้น)
             const imposterGuessOverlay = document.getElementById('imposterGuessOverlay');
             if (imposterGuessOverlay) {
                 const isGuessPhase = data.status === 'imposter_guess';
-                imposterGuessOverlay.classList.toggle('hidden', !isGuessPhase);
-                if (isGuessPhase) {
+                const imposterIds = Array.isArray(data.imposterIds) && data.imposterIds.length
+                    ? data.imposterIds
+                    : (data.imposterId ? [data.imposterId] : []);
+                const amIImposter = imposterIds.includes(myId);
+                imposterGuessOverlay.classList.toggle('hidden', !(isGuessPhase && amIImposter));
+                if (isGuessPhase && amIImposter) {
                     const guessTitleEl = imposterGuessOverlay.querySelector('h3');
                     if (guessTitleEl) {
                         guessTitleEl.innerHTML = '<i class="fa-solid fa-user-secret mr-2"></i>Imposter ชนะ Imposter ทายคำศัพท์!';
                     }
-                    const imposterIds = Array.isArray(data.imposterIds) && data.imposterIds.length
-                        ? data.imposterIds
-                        : (data.imposterId ? [data.imposterId] : []);
-                    const amIImposter = imposterIds.includes(myId);
                     const hasGuessed = data.imposterGuesses && Object.prototype.hasOwnProperty.call(data.imposterGuesses, myId);
                     const formEl = document.getElementById('imposterGuessForm');
                     const waitEl = document.getElementById('imposterGuessWaiting');
-                    if (formEl) formEl.classList.toggle('hidden', !(amIImposter && !hasGuessed));
+                    if (formEl) formEl.classList.toggle('hidden', hasGuessed);
                     if (waitEl) {
-                        waitEl.classList.toggle('hidden', amIImposter && !hasGuessed);
-                        waitEl.innerHTML = hasGuessed
-                            ? '<i class="fa-solid fa-check-circle mr-1 text-emerald-400"></i> ส่งคำตอบแล้ว กำลังรอ Imposter คนอื่น...'
-                            : '<i class="fa-solid fa-hourglass-half mr-1"></i> กำลังรอ Imposter พิมพ์ทายคำศัพท์...';
+                        waitEl.classList.toggle('hidden', !hasGuessed);
+                        waitEl.innerHTML = '<i class="fa-solid fa-check-circle mr-1 text-emerald-400"></i> ส่งคำตอบแล้ว กำลังรอ Imposter คนอื่น...';
                     }
                 }
             }
