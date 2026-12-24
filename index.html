@@ -246,17 +246,30 @@
             </div>
 
             <!-- Rules Summary -->
-            <div id="rulesBox" class="bg-slate-800/50 rounded-2xl p-4 mb-6 text-sm text-slate-300 border border-slate-700/50">
-                <h3 class="font-semibold text-amber-400 mb-2">🎨 กติกาการเล่น (<span id="rulesModeLabel">โหมดวาดรูป</span>)</h3>
-                <ul id="rulesList" class="space-y-1 list-disc list-inside text-xs sm:text-sm">
-                    <li>ทุกคนได้คำเดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter</span> ที่ไม่รู้</li>
-                    <li>ผลัดกันวาดบนกระดาน ลากเส้นได้แค่ 1 เส้นต่อตา วนให้ครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">2</span> รอบ</li>
-                    <li>วาดครบแล้ว ทุกคนช่วยกันคุยและโหวตว่าใครคือ Imposter</li>
-                    <li>Imposter ทายคำศัพท์</li>
-                </ul>
-                <div class="mt-3 pt-3 border-t border-slate-700/70">
-                    <h4 class="font-semibold text-amber-300 mb-1.5 text-xs sm:text-sm">🏆 กติกาการให้คะแนน</h4>
-                    <div class="space-y-2 text-xs text-slate-300">
+            <div id="rulesBox" class="bg-slate-800/50 rounded-2xl p-4 mb-6 text-sm text-slate-300 border border-slate-700/50 space-y-3">
+                <!-- Dropdown: กติกาการเล่น -->
+                <div>
+                    <button type="button" onclick="toggleRulesDropdown()" class="w-full flex items-center justify-between bg-slate-900/60 hover:bg-slate-900 border border-slate-600/60 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-amber-400 transition">
+                        <span>🎨 กติกาการเล่น (<span id="rulesModeLabel">โหมดวาดรูป</span>)</span>
+                        <i id="rulesChevron" class="fa-solid fa-chevron-down transition-transform duration-200"></i>
+                    </button>
+                    <div id="rulesDropdownContent" class="hidden mt-2 bg-slate-900/50 border border-slate-700/60 rounded-xl p-3">
+                        <ul id="rulesList" class="space-y-1 list-disc list-inside text-xs sm:text-sm">
+                            <li>ทุกคนได้คำเดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter</span> ที่ไม่รู้</li>
+                            <li>ผลัดกันวาดบนกระดาน ลากเส้นได้แค่ 1 เส้นต่อตา วนให้ครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">2</span> รอบ</li>
+                            <li>วาดครบแล้ว ทุกคนช่วยกันคุยและโหวตว่าใครคือ Imposter</li>
+                            <li>Imposter ทายคำศัพท์</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Dropdown: กติกาการให้คะแนน -->
+                <div>
+                    <button type="button" onclick="toggleScoringDropdown()" class="w-full flex items-center justify-between bg-slate-900/60 hover:bg-slate-900 border border-slate-600/60 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-amber-300 transition">
+                        <span>🏆 กติกาการให้คะแนน</span>
+                        <i id="scoringChevron" class="fa-solid fa-chevron-down transition-transform duration-200"></i>
+                    </button>
+                    <div id="scoringDropdownContent" class="hidden mt-2 bg-slate-900/50 border border-slate-700/60 rounded-xl p-3 space-y-2 text-xs text-slate-300">
                         <div>
                             <div class="font-semibold text-rose-400 mb-0.5">🎭 ฝั่ง Imposter</div>
                             <ul class="space-y-0.5 list-disc list-inside pl-1">
@@ -268,15 +281,17 @@
                         <div>
                             <div class="font-semibold text-emerald-400 mb-0.5">👥 ฝั่งผู้เล่นทั่วไป</div>
                             <ul class="space-y-0.5 list-disc list-inside pl-1">
-                                <li>โหวต Imposter ถูกคนละ: <strong class="text-emerald-300">+1 แต้ม</strong></li>
+                                <li>โหวต ถูกคนละ: <strong class="text-emerald-300">+1 แต้ม</strong></li>
+                                <li>โหวต ผิด: <strong class="text-slate-300">0 แต้ม</strong></li>
                                 <li>ทีมชนะ: <strong class="text-amber-300">+1 แต้ม</strong></li>
                                 <li>ทีมแพ้: <strong class="text-slate-300">0 แต้ม</strong></li>
                             </ul>
                         </div>
                     </div>
                 </div>
+
                 <!-- Dropdown แสดงรายการคำศัพท์ทั้งหมด -->
-                <div class="mt-3 pt-3 border-t border-slate-700/70">
+                <div>
                     <button type="button" onclick="toggleWordListDropdown()" class="w-full flex items-center justify-between bg-slate-900/60 hover:bg-slate-900 border border-slate-600/60 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-cyan-300 transition">
                         <span><i class="fa-solid fa-list-ul mr-1.5"></i> ดูรายการคำศัพท์ทั้งหมด</span>
                         <i id="wordListChevron" class="fa-solid fa-chevron-down transition-transform duration-200"></i>
@@ -1770,7 +1785,7 @@
             if (!localRoomData || localRoomData.status !== 'voting') return;
             const requiredVotes = getRequiredVoteCount(localRoomData);
             if (selectedVoteTargets.length !== requiredVotes) {
-                return showToast(`กรุณาเลือกให้ครบ ${requiredVotes} คนก่อนยืนยัน`, "error");
+                return showToast(`กรุณาเลือกผู้ต้องสงสัยให้ครบ ${requiredVotes} คน`, "error");
             }
             const targets = [...selectedVoteTargets];
             selectedVoteTargets = [];
@@ -1781,8 +1796,22 @@
             }
         };
 
-        window.castVote = function(targetId) {
-            window.toggleVoteSelection(targetId);
+        window.toggleRulesDropdown = function() {
+            const content = document.getElementById('rulesDropdownContent');
+            const chevron = document.getElementById('rulesChevron');
+            if (!content) return;
+            const isHidden = content.classList.contains('hidden');
+            content.classList.toggle('hidden', !isHidden);
+            if (chevron) chevron.classList.toggle('rotate-180', isHidden);
+        };
+
+        window.toggleScoringDropdown = function() {
+            const content = document.getElementById('scoringDropdownContent');
+            const chevron = document.getElementById('scoringChevron');
+            if (!content) return;
+            const isHidden = content.classList.contains('hidden');
+            content.classList.toggle('hidden', !isHidden);
+            if (chevron) chevron.classList.toggle('rotate-180', isHidden);
         };
 
         window.toggleWordListDropdown = function() {
