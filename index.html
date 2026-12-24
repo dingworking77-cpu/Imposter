@@ -396,18 +396,18 @@
                         </div>
 
                         <!-- Result Overlay -->
-                        <div id="resultOverlay" class="hidden absolute inset-0 bg-slate-900/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-30">
-                            <div id="resultIcon" class="text-5xl mb-3">🎉</div>
-                            <h3 id="resultTitle" class="text-2xl sm:text-3xl font-bold mb-2">ผลลัพธ์</h3>
-                            <p id="resultSubtitle" class="text-slate-300 text-sm sm:text-base mb-4"></p>
-                            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 w-full max-w-sm mb-6">
-                                <div class="text-xs text-slate-400 mb-1">คำศัพท์ที่แท้จริงคือ</div>
-                                <div id="revealWord" class="text-xl font-bold text-amber-400 mb-3"></div>
-                                <div class="text-xs text-slate-400 mb-1">Imposter ตัวจริงคือ</div>
-                                <div id="revealImposter" class="text-lg font-bold text-rose-400"></div>
-                                <div id="revealImposterGuess" class="hidden mt-3 pt-3 border-t border-slate-700/70 text-xs text-slate-300"></div>
+                        <div id="resultOverlay" class="hidden absolute inset-0 bg-slate-900/95 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-4 sm:p-6 text-center z-30 overflow-y-auto">
+                            <div id="resultIcon" class="text-4xl sm:text-5xl mb-2 shrink-0">🎉</div>
+                            <h3 id="resultTitle" class="text-xl sm:text-3xl font-bold mb-1 shrink-0">ผลลัพธ์</h3>
+                            <p id="resultSubtitle" class="text-slate-300 text-xs sm:text-base mb-3 shrink-0"></p>
+                            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 sm:p-4 w-full max-w-sm mb-4 shrink-0">
+                                <div class="text-xs text-slate-400 mb-0.5">คำศัพท์ที่แท้จริงคือ</div>
+                                <div id="revealWord" class="text-lg sm:text-xl font-bold text-amber-400 mb-2"></div>
+                                <div class="text-xs text-slate-400 mb-0.5">Imposter ตัวจริงคือ</div>
+                                <div id="revealImposter" class="text-base sm:text-lg font-bold text-rose-400"></div>
+                                <div id="revealImposterGuess" class="hidden mt-2.5 pt-2.5 border-t border-slate-700/70 text-xs text-slate-300"></div>
                             </div>
-                            <div class="flex gap-3">
+                            <div class="flex gap-3 shrink-0 pb-1">
                                 <button id="btnPlayAgain" onclick="returnToLobby()" class="btn-glow bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-6 py-2.5 rounded-xl transition">
                                     <i class="fa-solid fa-users mr-1"></i> กลับไปที่ห้องรอผู้เล่น
                                 </button>
@@ -1699,7 +1699,7 @@
                     if (guessTitleEl) {
                         guessTitleEl.innerHTML = data.caughtImposter
                             ? '<i class="fa-solid fa-user-secret mr-2"></i>Imposter โดนจับได้แล้ว!'
-                            : '<i class="fa-solid fa-user-secret mr-2"></i>Imposter ทายคำศัพท์!';
+                            : '<i class="fa-solid fa-user-secret mr-2"></i>Imposter ชนะ Imposter ทายคำศัพท์!';
                     }
                     const imposterIds = Array.isArray(data.imposterIds) && data.imposterIds.length
                         ? data.imposterIds
