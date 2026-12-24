@@ -22,11 +22,27 @@
             touch-action: manipulation;
         }
         .glass-panel {
-            background: rgba(30, 41, 59, 0.75);
+            background: rgba(0, 0, 0, 0.92);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+        }
+        /* Override slate gray backgrounds to pure black */
+        .bg-slate-800\/50,
+        .bg-slate-800\/60,
+        .bg-slate-800\/70,
+        .bg-slate-800\/80,
+        .bg-slate-800\/90,
+        .bg-slate-900\/50,
+        .bg-slate-900\/60,
+        .bg-slate-900\/80,
+        .bg-slate-900\/85,
+        .bg-slate-900\/90,
+        .bg-slate-900\/95,
+        .bg-slate-800,
+        .bg-slate-900 {
+            background-color: #000000 !important;
         }
         .btn-glow {
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -74,12 +90,31 @@
         </div>
     </div>
 
+    <!-- Custom Leave Confirmation Modal -->
+    <div id="leaveConfirmModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-6 w-full max-w-xs sm:max-w-sm text-center border border-rose-500/30 shadow-2xl">
+            <div class="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-1">ยืนยันการออกจากเกม</h3>
+            <p class="text-sm text-slate-300 mb-5">คุณต้องการออกจากห้องเกมนี้ใช่หรือไม่?</p>
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="closeLeaveConfirm()" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+                    ยกเลิก
+                </button>
+                <button type="button" onclick="confirmLeaveRoom()" class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-2.5 rounded-xl text-sm transition shadow-lg shadow-rose-500/25">
+                    ออกจากเกม
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Main App Container -->
     <div class="w-full max-w-4xl mx-auto">
         
         <!-- Header -->
         <header class="flex items-center justify-between mb-4">
-            <button id="btnHeaderLeave" onclick="leaveRoom()" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-rose-500/30 transition">
+            <button id="btnHeaderLeave" onclick="openLeaveConfirm()" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-rose-500/30 transition">
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span>ออกจากเกม</span>
             </button>
@@ -111,27 +146,35 @@
 
             <div class="space-y-4">
                 <div class="text-left">
-                    <label class="block text-xs text-slate-300 mb-1 ml-1">ชื่อผู้เล่นของคุณ</label>
-                    <input type="text" id="playerNameInput" maxlength="12" placeholder="เช่น น้องหมี, โคนัน..." 
-                        class="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-600 focus:border-indigo-500 focus:outline-none text-white placeholder-slate-500 transition">
+                    <label id="playerNameLabel" for="playerNameInput" class="flex items-center justify-between text-xs font-semibold text-rose-400 mb-1.5 ml-1 transition-colors">
+                        <span>ชื่อผู้เล่นของคุณ <span id="playerNameRequiredStar" class="text-rose-500">*</span></span>
+                        <span id="playerNameBadge" class="text-[11px] bg-rose-500/20 border border-rose-500/40 text-rose-300 px-2 py-0.5 rounded-full transition-colors">จำเป็นต้องกรอก</span>
+                    </label>
+                    <input type="text" id="playerNameInput" maxlength="12" placeholder="เช่น น้องหมี, โคนัน... (จำเป็น)" 
+                        oninput="updateNameInputStyle()"
+                        class="w-full px-4 py-3 rounded-xl bg-rose-950/35 border-2 border-rose-500 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/40 focus:outline-none text-white placeholder-rose-300/60 transition">
                 </div>
 
-                <button onclick="createRoom()" id="btnCreate" class="w-full btn-glow bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-plus-circle"></i> สร้างห้องใหม่
-                </button>
-
-                <div class="relative flex py-2 items-center">
-                    <div class="flex-grow border-t border-slate-700"></div>
-                    <span class="flex-shrink mx-4 text-xs text-slate-500">หรือ</span>
-                    <div class="flex-grow border-t border-slate-700"></div>
-                </div>
-
-                <div class="flex gap-2">
-                    <input type="text" id="roomCodeInput" maxlength="5" placeholder="รหัสห้อง 5 หลัก" 
-                        class="flex-1 px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-600 focus:border-amber-500 focus:outline-none text-white uppercase font-mono tracking-widest text-center placeholder-slate-500">
-                    <button onclick="joinRoom()" id="btnJoin" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-6 py-3 rounded-xl transition flex items-center gap-2">
-                        เข้าร่วม
+                <!-- ปุ่มสร้างห้องใหม่และเข้าร่วมอยู่ใกล้กัน -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="createRoom()" id="btnCreate" class="w-full btn-glow bg-gradient-to-r from-sky-500 to-blue-600 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus-circle"></i> สร้างห้องใหม่
                     </button>
+                    <button onclick="toggleJoinSection()" id="btnShowJoin" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-3.5 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20">
+                        <i class="fa-solid fa-right-to-bracket"></i> เข้าร่วม
+                    </button>
+                </div>
+
+                <!-- ช่องกรอกรหัสห้อง (ซ่อนไว้จนกว่าจะกดปุ่มเข้าร่วม) -->
+                <div id="joinRoomSection" class="hidden pt-2 space-y-2 border-t border-slate-700/70">
+                    <div class="flex gap-2">
+                        <input type="text" id="roomCodeInput" maxlength="5" placeholder="รหัสห้อง 5 หลัก" 
+                            onkeydown="if(event.key==='Enter') joinRoom()"
+                            class="flex-1 px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-600 focus:border-amber-500 focus:outline-none text-white uppercase font-mono tracking-widest text-center placeholder-slate-500">
+                        <button onclick="joinRoom()" id="btnJoin" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-5 py-3 rounded-xl transition flex items-center gap-2 shrink-0">
+                            เข้าห้อง
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -143,7 +186,7 @@
                     <h2 class="text-xl font-bold flex items-center gap-2">
                         <i class="fa-solid fa-users text-indigo-400"></i> ห้องรอผู้เล่น
                     </h2>
-                    <p class="text-sm text-slate-400">แชร์รหัสห้อง <span id="lobbyRoomCode" class="font-mono font-bold text-amber-400"></span> ให้เพื่อนเข้ามาได้เลย (แนะนำ 3-8 คน)</p>
+                    <span id="lobbyRoomCode" class="hidden"></span>
                 </div>
             </div>
 
@@ -157,24 +200,36 @@
                     <h3 class="font-semibold text-sm text-indigo-300 flex items-center gap-2">
                         <i class="fa-solid fa-sliders"></i> ตั้งค่าเกม (หัวหน้าห้อง)
                     </h3>
-                    <p class="text-xs text-slate-400">เลือกจำนวน Imposter ในรอบนี้ (ต้องน้อยกว่าจำนวนผู้เล่น)</p>
+                    <p id="imposterRuleHint" class="text-xs text-rose-400 font-medium">ผู้เล่น: 6 = 2 คน | 7 = 3 คน</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="imposterCountSelect" class="text-xs text-slate-300">จำนวน Imposter:</label>
+                    <select id="imposterCountSelect" onchange="updateImposterCount(this.value)"
+                        class="bg-slate-900 border border-slate-600 text-rose-400 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+                        <option value="1" selected>1 คน</option>
+                    </select>
                 </div>
                 <div class="flex items-center gap-2">
                     <label for="categorySelect" class="text-xs text-slate-300">หมวดหมู่:</label>
                     <select id="categorySelect" onchange="updateCategorySetting(this.value)"
                         class="bg-slate-900 border border-slate-600 text-cyan-400 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
                         <option value="random" selected>สุ่ม</option>
-                        <option value="สัตว์">สัตว์</option>
-                        <option value="ของใช้">ของใช้</option>
+                        <option value="สัตว์บก">สัตว์บก</option>
+                        <option value="แมงและแมลง">แมงและแมลง</option>
+                        <option value="สัตว์น้ำ">สัตว์น้ำ</option>
+                        <option value="ของใช้ในบ้าน">ของใช้ในบ้าน</option>
+                        <option value="ของใช้นอกบ้าน">ของใช้นอกบ้าน</option>
+                        <option value="ธรรมชาติ">ธรรมชาติ</option>
+                        <option value="ผลไม้">ผลไม้</option>
+                        <option value="ของกิน / อาหารและขนม">ของกิน / อาหารและขนม</option>
                     </select>
                 </div>
                 <div class="flex items-center gap-2">
-                    <label for="imposterCountSelect" class="text-xs text-slate-300">จำนวน Imposter:</label>
-                    <select id="imposterCountSelect" onchange="updateImposterCount(this.value)"
-                        class="bg-slate-900 border border-slate-600 text-amber-400 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
-                        <option value="1">1 คน</option>
-                        <option value="2">2 คน</option>
-                        <option value="3">3 คน</option>
+                    <label for="gameModeSelect" class="text-xs text-slate-300">โหมดเกม:</label>
+                    <select id="gameModeSelect" onchange="updateGameModeSetting(this.value)"
+                        class="bg-slate-900 border border-slate-600 text-fuchsia-400 font-bold text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+                        <option value="draw" selected>วาดรูป</option>
+                        <option value="clue">พิมพ์คำใบ้</option>
                     </select>
                 </div>
                 <div class="flex items-center gap-2">
@@ -191,19 +246,44 @@
             </div>
 
             <!-- Rules Summary -->
-            <div class="bg-slate-800/50 rounded-2xl p-4 mb-6 text-sm text-slate-300 border border-slate-700/50">
-                <h3 class="font-semibold text-amber-400 mb-2"><i class="fa-solid fa-book-open mr-1"></i> กติกาการเล่น:</h3>
-                <ul class="space-y-1 list-disc list-inside text-xs sm:text-sm">
-                    <li>ทุกคนจะได้คำศัพท์เดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter (ตัวปลอม)</span> ที่จะไม่รู้คำศัพท์</li>
-                    <li>ผลัดกันวาดรูปบนกระดาน <strong>คนละ 1 เส้นเท่านั้น (ห้ามยกปากกา!)</strong></li>
-                    <li>เมื่อวาดครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">2</span> รอบ ทุกคนจะต้องช่วยกันโหวตว่าใครคือตัวปลอม</li>
+            <div id="rulesBox" class="bg-slate-800/50 rounded-2xl p-4 mb-6 text-sm text-slate-300 border border-slate-700/50">
+                <h3 class="font-semibold text-amber-400 mb-2">🎨 กติกาการเล่น (<span id="rulesModeLabel">โหมดวาดรูป</span>)</h3>
+                <ul id="rulesList" class="space-y-1 list-disc list-inside text-xs sm:text-sm">
+                    <li>ทุกคนได้คำเดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter</span> ที่ไม่รู้</li>
+                    <li>ผลัดกันวาดบนกระดาน ลากเส้นได้แค่ 1 เส้นต่อตา วนให้ครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">2</span> รอบ</li>
+                    <li>วาดครบแล้ว ทุกคนช่วยกันคุยและโหวตว่าใครคือ Imposter</li>
+                    <li>Imposter ทายคำศัพท์</li>
                 </ul>
                 <div class="mt-3 pt-3 border-t border-slate-700/70">
-                    <h4 class="font-semibold text-indigo-300 mb-1.5 text-xs sm:text-sm"><i class="fa-solid fa-trophy mr-1"></i> กติกาการให้คะแนน:</h4>
-                    <ul class="space-y-1 list-disc list-inside text-xs text-slate-300">
-                        <li><span class="text-rose-400 font-semibold">Imposter:</span> ถ้าโดนจับได้จะไม่ได้คะแนน (<strong class="text-slate-300">0 คะแนน</strong>) แต่ถ้าจับไม่ได้จะได้ <strong class="text-amber-300">+2 คะแนน</strong></li>
-                        <li><span class="text-emerald-400 font-semibold">ผู้เล่นทั่วไป:</span> ถ้าทีมชนะจะได้คนละ <strong class="text-emerald-300">+1 คะแนน</strong> และถ้าโหวต Imposter ถูกจะได้เพิ่มอีก <strong class="text-emerald-300">+1 คะแนน</strong></li>
-                    </ul>
+                    <h4 class="font-semibold text-amber-300 mb-1.5 text-xs sm:text-sm">🏆 กติกาการให้คะแนน</h4>
+                    <div class="space-y-2 text-xs text-slate-300">
+                        <div>
+                            <div class="font-semibold text-rose-400 mb-0.5">🎭 ฝั่ง Imposter</div>
+                            <ul class="space-y-0.5 list-disc list-inside pl-1">
+                                <li>ไม่โดนโหวต: <strong class="text-amber-300">+2 แต้ม</strong></li>
+                                <li>โดนโหวต: <strong class="text-slate-300">0 แต้ม</strong></li>
+                                <li>ทายคำศัพท์ถูก: <strong class="text-emerald-300">+1 แต้ม</strong></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <div class="font-semibold text-emerald-400 mb-0.5">👥 ฝั่งผู้เล่นทั่วไป</div>
+                            <ul class="space-y-0.5 list-disc list-inside pl-1">
+                                <li>โหวต Imposter ถูกคนละ: <strong class="text-emerald-300">+1 แต้ม</strong></li>
+                                <li>ทีมชนะ: <strong class="text-amber-300">+1 แต้ม</strong></li>
+                                <li>ทีมแพ้: <strong class="text-slate-300">0 แต้ม</strong></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <!-- Dropdown แสดงรายการคำศัพท์ทั้งหมด -->
+                <div class="mt-3 pt-3 border-t border-slate-700/70">
+                    <button type="button" onclick="toggleWordListDropdown()" class="w-full flex items-center justify-between bg-slate-900/60 hover:bg-slate-900 border border-slate-600/60 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-cyan-300 transition">
+                        <span><i class="fa-solid fa-list-ul mr-1.5"></i> ดูรายการคำศัพท์ทั้งหมด</span>
+                        <i id="wordListChevron" class="fa-solid fa-chevron-down transition-transform duration-200"></i>
+                    </button>
+                    <div id="wordListDropdownContent" class="hidden mt-2 bg-slate-900/50 border border-slate-700/60 rounded-xl p-3 space-y-3 max-h-48 overflow-y-auto">
+                        <!-- Word categories injected via JS -->
+                    </div>
                 </div>
             </div>
 
@@ -255,7 +335,7 @@
                 
                 <!-- Left: Canvas Area -->
                 <div class="lg:col-span-2 glass-panel rounded-3xl p-3 sm:p-4 flex flex-col">
-                    <div class="relative w-full aspect-[4/3] sm:aspect-[16/11] bg-white rounded-2xl overflow-hidden shadow-inner">
+                    <div id="canvasBoardContainer" class="relative w-full aspect-[4/3] sm:aspect-[16/11] bg-white rounded-2xl overflow-hidden shadow-inner">
                         <canvas id="drawingCanvas" class="w-full h-full block"></canvas>
                         
                         <!-- Overlay when NOT your turn -->
@@ -268,12 +348,32 @@
                         <!-- Voting Overlay -->
                         <div id="votingOverlay" class="hidden absolute inset-0 bg-slate-900/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-20">
                             <h3 class="text-2xl font-bold text-amber-400 mb-1"><i class="fa-solid fa-gavel mr-2"></i>ถึงเวลาโหวตแล้ว!</h3>
-                            <p class="text-sm text-slate-300 mb-4">ใครคือ Imposter ที่วาดรูปมั่วๆ? เลือกโหวตเลย</p>
+                            <p id="votingInstructionText" class="text-sm text-slate-300 mb-4">ใครคือ Imposter ที่วาดรูปมั่วๆ? เลือกโหวตเลย</p>
                             <div id="votingGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full max-w-md">
                                 <!-- Vote buttons injected here -->
                             </div>
+                            <button id="btnSubmitVotes" type="button" onclick="submitSelectedVotes()" class="hidden mt-4 btn-glow bg-gradient-to-r from-amber-500 to-orange-500 text-slate-900 font-bold px-6 py-2.5 rounded-xl text-sm transition disabled:opacity-50 disabled:cursor-not-allowed">
+                                ยืนยันผลโหวต (<span id="selectedVoteCount">0</span>/<span id="requiredVoteCount">1</span>)
+                            </button>
                             <p id="voteWaitingText" class="hidden mt-4 text-emerald-400 text-sm font-medium">
                                 <i class="fa-solid fa-check-circle mr-1"></i> โหวตแล้ว! กำลังรอเพื่อนคนอื่นโหวต...
+                            </p>
+                        </div>
+
+                        <!-- Imposter Guess Overlay -->
+                        <div id="imposterGuessOverlay" class="hidden absolute inset-0 bg-slate-900/90 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-20">
+                            <h3 class="text-2xl font-bold text-rose-400 mb-1"><i class="fa-solid fa-user-secret mr-2"></i>Imposter โดนจับได้แล้ว!</h3>
+                            <p class="text-sm text-slate-300 mb-4">โอกาสสุดท้าย! ให้ Imposter พิมพ์ทายคำศัพท์จริง (ตอบถูกได้ +1 คะแนน)</p>
+                            <div id="imposterGuessForm" class="hidden w-full max-w-xs space-y-3">
+                                <input type="text" id="imposterGuessInput" placeholder="พิมพ์คำตอบที่คิดว่าถูกต้อง..."
+                                    onkeydown="if(event.key==='Enter') submitImposterGuess()"
+                                    class="w-full px-4 py-3 rounded-xl bg-slate-800 border border-rose-500/50 focus:border-amber-400 focus:outline-none text-white text-center placeholder-slate-500">
+                                <button onclick="submitImposterGuess()" class="w-full btn-glow bg-gradient-to-r from-rose-500 to-amber-500 text-white font-bold py-3 rounded-xl transition">
+                                    ส่งคำตอบ
+                                </button>
+                            </div>
+                            <p id="imposterGuessWaiting" class="hidden text-amber-300 text-sm font-medium">
+                                <i class="fa-solid fa-hourglass-half mr-1"></i> กำลังรอ Imposter พิมพ์ทายคำศัพท์...
                             </p>
                         </div>
 
@@ -287,6 +387,7 @@
                                 <div id="revealWord" class="text-xl font-bold text-amber-400 mb-3"></div>
                                 <div class="text-xs text-slate-400 mb-1">Imposter ตัวจริงคือ</div>
                                 <div id="revealImposter" class="text-lg font-bold text-rose-400"></div>
+                                <div id="revealImposterGuess" class="hidden mt-3 pt-3 border-t border-slate-700/70 text-xs text-slate-300"></div>
                             </div>
                             <div class="flex gap-3">
                                 <button id="btnPlayAgain" onclick="playAgain()" class="hidden btn-glow bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-6 py-2.5 rounded-xl transition">
@@ -299,6 +400,25 @@
                         </div>
                     </div>
 
+                    <!-- Mode 2: Clue Typing Board (shown when gameMode === 'clue') -->
+                    <div id="clueBoardContainer" class="hidden rounded-2xl bg-slate-900/90 border border-slate-700/80 p-4 flex flex-col gap-3 min-h-[300px] sm:min-h-[360px]">
+                        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                            <span class="text-sm font-bold text-fuchsia-300"><i class="fa-solid fa-keyboard mr-1.5"></i>กระดานคำใบ้</span>
+                            <span id="clueTurnHint" class="text-xs text-slate-400">รอถึงตาของคุณ...</span>
+                        </div>
+                        <div id="clueFeed" class="flex-1 space-y-2 overflow-y-auto max-h-[260px] pr-1">
+                            <!-- Clue messages injected here -->
+                        </div>
+                        <div id="clueInputBar" class="hidden flex gap-2 pt-2 border-t border-slate-700/70">
+                            <input type="text" id="clueInput" maxlength="80" placeholder="พิมพ์คำใบ้อะไรก็ได้..."
+                                onkeydown="if(event.key==='Enter') submitClue()"
+                                class="flex-1 px-4 py-2.5 rounded-xl bg-slate-800 border border-fuchsia-500/50 focus:border-fuchsia-400 focus:outline-none text-white text-sm placeholder-slate-500">
+                            <button onclick="submitClue()" class="btn-glow bg-gradient-to-r from-fuchsia-500 to-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm shrink-0">
+                                ส่งคำใบ้
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Drawing Toolbar -->
                     <div id="drawToolbar" class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="flex items-center gap-2 text-slate-300">
@@ -307,6 +427,17 @@
                         </div>
                         <button id="btnFinishStrokeEarly" onclick="passTurnManually()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">
                             ข้ามตา
+                        </button>
+                    </div>
+
+                    <!-- Ready to Vote Bar (shown below canvas after drawing ends, never covers the drawing) -->
+                    <div id="readyToVoteBar" class="hidden mt-3 flex flex-wrap items-center justify-between gap-3 bg-amber-500/10 border border-amber-400/40 rounded-2xl p-3">
+                        <div class="flex items-center gap-2 text-sm text-amber-200 font-medium">
+                            <i class="fa-solid fa-paintbrush text-amber-400"></i>
+                            <span>วาดครบทุกคนแล้ว! ดูรูปให้ดีก่อนกดโหวต</span>
+                        </div>
+                        <button id="btnOpenVoteModal" onclick="openVotingOverlay()" class="btn-glow bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-900 font-bold px-5 py-2 rounded-xl text-sm flex items-center gap-2 transition">
+                            <i class="fa-solid fa-gavel"></i> โหวต
                         </button>
                     </div>
                 </div>
@@ -321,40 +452,89 @@
                         <!-- Player cards injected here -->
                     </div>
                 </div>
-
             </div>
         </div>
-
     </div>
 
-    <!-- PeerJS Multiplayer Script (ไม่ต้องใช้ Firebase!) -->
     <script>
-        // --- Game & Network Setup (PeerJS P2P) ---
-        const PEER_PREFIX = 'imposter-draw-th-';
+        // PeerJS & Room State
+        const PEER_PREFIX = 'imposter-draw-v1-';
         let peer = null;
         let hostConn = null;
         let clientConns = {};
-        let isHost = false;
-        let myId = '';
+        let myId = null;
         let myName = '';
+        let isHost = false;
         let currentRoomCode = null;
         let localRoomData = null;
 
-        // Word Categories (หมวดหมู่สัตว์ และ ของใช้)
+        // Word Categories (หมวดหมู่สัตว์บก แมงและแมลง สัตว์น้ำ ของใช้ในบ้าน ของใช้นอกบ้าน และ ธรรมชาติ)
         const WORD_CATEGORIES = {
-            "สัตว์": [
-                "สุนัข", "แมว", "หมู", "วัว", "ควาย", "ม้า", "แพะ", "จิงโจ้", "หมาป่า", "จิ้งจอก",
-                "กระต่าย", "กระรอก", "หนู", "ค้างคาว", "เม่น", "อูฐ", "นก", "ห่าน", "หงส์", "เพนกวิน",
-                "กบ", "ปลา", "โลมา", "วาฬ", "กุ้ง", "ปู", "หมึก", "หอย", "แกะ", "ไก่",
-                "ช้าง", "เสือ", "สิงโต", "หมี", "ลิง", "กวาง", "ม้าลาย", "ยีราฟ", "ฮิปโปโปเตมัส", "แรด",
-                "งู", "จระเข้", "เต่า", "จิ้งจก", "ตุ๊กแก", "ผีเสื้อ", "ผึ้ง"
+            "สัตว์บก": [
+                "ช้าง", "เสือโคร่ง", "สิงโต", "หมีควาย", "กวาง", "ลิง", "ยีราฟ", "ม้าลาย", "แรด", "ฮิปโปโปเตมัส",
+                "จิงโจ้", "หมีโคอาล่า", "หมาป่า", "สุนัขจิ้งจอก", "กระต่าย", "กระรอก", "ค้างคาว", "เม่น", "ตัวนาก", "ตัวตุ่น",
+                "วัว", "ควาย", "ม้า", "หมู", "แพะ", "แกะ", "สุนัข", "แมว", "หนู", "อูฐ",
+                "อัลปากา", "สลอธ", "ตัวกินมด", "ตัวนิ่ม", "สมเสร็จ", "เลียงผา", "ชะนี", "อุรังอุตัง", "กอริลลา", "ไฮยีน่า",
+                "พังพอน", "ชะมด", "แรคคูน", "สกั๊งค์", "บีเวอร์", "งูเหลือม", "กิ้งก่า", "ตุ๊กแก", "ตะกวด", "เต่าบก"
             ],
-            "ของใช้": [
-                "โต๊ะ", "เก้าอี้", "เตียง", "ตู้", "โซฟา", "พัดลม", "แอร์", "ทีวี", "ตู้เย็น", "โคมไฟ",
-                "นาฬิกา", "กระจก", "จาน", "ชาม", "ช้อน", "ส้อม", "แก้ว", "หม้อ", "กระทะ", "มีด",
-                "เขียง", "สบู่", "ยาสระผม", "แปรงสีฟัน", "ยาสีฟัน", "ผ้าเช็ดตัว", "หวี", "กรรไกรตัดเล็บ", "ทิชชู่", "ขัน",
-                "เสื้อ", "กางเกง", "กระโปรง", "รองเท้า", "ถุงเท้า", "หมวก", "เข็มขัด", "ปากกา", "ดินสอ", "ยางลบ",
-                "ไม้บรรทัด", "สมุด", "หนังสือ", "กรรไกร", "โทรศัพท์", "ร่ม"
+            "แมงและแมลง": [
+                "ผีเสื้อ", "ผึ้ง", "ต่อ", "แตน", "มด", "ปลวก", "ยุง", "แมลงวัน", "แมลงสาบ", "แมลงปอ",
+                "ตั๊กแตน", "จิ้งหรีด", "จักจั่น", "ด้วงกว่าง", "ด้วงคีม", "เต่าทอง", "หิ่งห้อย", "แมลงทับ", "แมลงช้าง", "แมลงป่อง",
+                "แมงมุม", "บึ้ง", "เห็บ", "หมัด", "เหา", "ไรฝุ่น", "ตะขาบ", "กิ้งกือ", "แมลงภู่", "ชันโรง",
+                "แมลงหวี่", "แมลงเม่า", "แมงดา", "จิงโจ้น้ำ", "มวนน้ำ", "แมลงเหนี่ยง", "ด้วงดิ่ง", "หนอนไหม", "บุ้ง", "เพลี้ย",
+                "มอด", "แมลงสามง่าม", "แมงมุมแม่ม่ายดำ", "แมงป่องแส้", "ตั๊กแตนตำข้าว", "ตั๊กแตนกิ่งไม้", "ตั๊กแตนใบไม้", "แมลงวันผลไม้", "เหลือบ", "ริ้น"
+            ],
+            "สัตว์น้ำ": [
+                "ปลาฉลาม", "ปลากระเบน", "ปลาไหล", "ม้าน้ำ", "ปลาปักเป้า", "ปลาหมึก", "แมงกะพรุน", "ปลาดาว", "ปูม้า", "กุ้งก้ามกราม",
+                "หอยแครง", "โลมา", "วาฬ", "พะยูน", "แมวน้ำ", "สิงโตทะเล", "วอลรัส", "จระเข้", "เต่าทะเล", "ตะพาบน้ำ",
+                "กบ", "อึ่งอ่าง", "คางคก", "เขียด", "ซาลาแมนเดอร์", "ปลากัด", "ปลาทอง", "ปลาการ์ตูน", "ปลาสิงโต", "ปลาสินสมุทร",
+                "ปลาโรนัน", "ปลาฉนาก", "ปลาตีน", "ปลากระโห้", "ปลาบึก", "ปลาดุก", "ปลาช่อน", "ปลากระเบนราหู", "หอยเม่น", "ปลิงทะเล",
+                "ดอกไม้ทะเล", "ฟองน้ำทะเล", "ปะการัง", "เพรียงหัวหอม", "แมงดาทะเล", "กั้ง", "ปูเสฉวน", "หมึกสาย", "หอยงวงช้าง", "หอยมือเสือ"
+            ],
+            "ของใช้ในบ้าน": [
+                "โซฟา", "โต๊ะกินข้าว", "เก้าอี้", "เตียงนอน", "ที่นอน", "หมอนหนุน", "หมอนข้าง", "ผ้าห่ม", "ผ้าปูที่นอน", "ปลอกหมอน",
+                "มุ้ง", "ตู้เสื้อผ้า", "ไม้แขวนเสื้อ", "ที่หนีบผ้า", "ตะกร้าผ้า", "โต๊ะเครื่องแป้ง", "กระจกเงา", "ผ้าม่าน", "พรมเช็ดเท้า", "พรมปูพื้น",
+                "นาฬิกาแขวน", "โคมไฟตั้งโต๊ะ", "หลอดไฟ", "ปลั๊กพ่วง", "พัดลม", "เครื่องปรับอากาศ", "เครื่องฟอกอากาศ", "เครื่องดูดความชื้น", "โทรทัศน์", "รีโมทคอนโทรล",
+                "ลำโพง", "ตู้เย็น", "ไมโครเวฟ", "หม้อหุงข้าว", "กระติกน้ำร้อน", "กาต้มน้ำไฟฟ้า", "เครื่องปั่น", "เครื่องปิ้งขนมปัง", "เตาอบ", "หม้อทอดไร้น้ำมัน",
+                "เตาแก๊ส", "เตาแม่เหล็กไฟฟ้า", "เครื่องดูดควัน", "กระทะ", "หม้อต้ม", "ซึ้งนึ่ง", "ตะหลิว", "ทัพพี", "กระบวย", "ที่คีบอาหาร",
+                "มีดทำครัว", "กรรไกรทำครัว", "เขียง", "ครก", "สาก", "ที่ปอกเปลือก", "ที่เปิดกระป๋อง", "กระชอน", "จาน", "ชาม",
+                "ถ้วยน้ำจิ้ม", "ช้อน", "ส้อม", "ตะเกียบ", "แก้วน้ำ", "เหยือกน้ำ", "กล่องถนอมอาหาร", "ขวดเครื่องปรุง", "ชั้นวางจาน", "ผ้าเช็ดจาน",
+                "ฟองน้ำล้างจาน", "น้ำยาล้างจาน", "ถังขยะ", "ถุงขยะ", "ไม้กวาดดอกหญ้า", "ไม้กวาดทางมะพร้าว", "ที่ตักผง", "ไม้ถูพื้น", "ถังปั่นม็อบ", "ไม้ปัดขนไก่",
+                "เครื่องดูดฝุ่น", "เครื่องซักผ้า", "เครื่องอบผ้า", "เตารีด", "โต๊ะรีดผ้า", "กะละมัง", "ถังน้ำ", "ขันน้ำ", "ราวตากผ้า", "แปรงขัดห้องน้ำ",
+                "ที่ปั๊มส้วม", "แปรงสีฟัน", "ยาสีฟัน", "สบู่", "ยาสระผม", "ครีมนวดผม", "ผ้าเช็ดตัว", "ไดร์เป่าผม", "หวี", "กระดาษทิชชู่"
+            ],
+            "ของใช้นอกบ้าน": [
+                "กระเป๋าสตางค์", "กระเป๋าสะพาย", "กระเป๋าเป้", "กระเป๋าคาดเอว", "กระเป๋าเดินทาง", "กุญแจบ้าน", "กุญแจรถ", "พวงกุญแจ", "โทรศัพท์มือถือ", "สายชาร์จ",
+                "หัวชาร์จ", "พาวเวอร์แบงค์", "หูฟัง", "นาฬิกาข้อมือ", "แว่นกันแดด", "แว่นสายตา", "กล่องใส่แว่น", "หมวกแก๊ป", "หมวกปีกกว้าง", "ร่มพับ",
+                "เสื้อกันฝน", "หน้ากากอนามัย", "เจลแอลกอฮอล์", "สเปรย์แอลกอฮอล์", "กระบอกน้ำพกพา", "แก้วเก็บความเย็น", "กล่องข้าว", "ช้อนส้อมพกพา", "หลอดดูดน้ำพกพา", "รองเท้าผ้าใบ",
+                "รองเท้าแตะ", "รองเท้าคัทชู", "รองเท้าบูท", "ถุงเท้า", "เข็มขัด", "บัตรประชาชน", "ใบขับขี่", "บัตรเครดิต", "ไฟฉาย", "ไฟฉายคาดหัว",
+                "มีดพับ", "เข็มทิศ", "กล้องส่องทางไกล", "กล้องถ่ายรูป", "ขาตั้งกล้อง", "ไม้เซลฟี่", "โดรน", "เต็นท์", "ฟลายชีท", "สมอบก",
+                "ถุงนอน", "แผ่นรองนอน", "หมอนเป่าลม", "เก้าอี้สนาม", "โต๊ะพับสนาม", "กระติกน้ำแข็ง", "เตาแก๊สกระป๋อง", "เตาปิ้งย่างพกพา", "ไฟแช็ก", "ไม้ขีดไฟ",
+                "ครีมกันแดด", "ลิปมัน", "สเปรย์กันยุง", "พลาสเตอร์ยา", "ยาดม", "ยาหม่อง", "ชุดปฐมพยาบาลพกพา", "ทิชชู่เปียก", "กระดาษซับมัน", "กระจกพกพา",
+                "ถุงผ้า", "หมวกกันน็อก", "ถุงมือขับรถ", "เสื้อการ์ด", "สายรัดของ", "ตาข่ายคลุมของ", "ที่สูบลมยาง", "เกจวัดลมยาง", "แม่แรงยกรถ", "ประแจถอดล้อ",
+                "สายพ่วงแบตเตอรี่", "สายลากจูง", "ป้ายสามเหลี่ยมฉุกเฉิน", "ถังดับเพลิงติดรถ", "ที่บังแดดหน้ารถ", "ที่วางโทรศัพท์ในรถ", "กล้องติดรถยนต์", "สายจูงสัตว์เลี้ยง", "ปลอกคอสัตว์เลี้ยง", "รถเข็นเด็ก",
+                "เป้อุ้มเด็ก", "รถเข็นช้อปปิ้ง", "ไม้เท้า", "ไม้ค้ำยัน", "นกหวีด", "สเปรย์พริกไทย", "แม่กุญแจ", "โซ่คล้องจักรยาน", "เสื่อปิกนิก", "ตะกร้าปิกนิก"
+            ],
+            "ธรรมชาติ": [
+                "ต้นไม้", "ป่าไม้", "ป่าดงดิบ", "ใบไม้", "ดอกไม้", "หญ้า", "กิ่งไม้", "รากไม้", "ลำต้น", "พุ่มไม้",
+                "ตะไคร่น้ำ", "เมล็ดพันธุ์", "แม่น้ำ", "มหาสมุทร", "ทะเล", "ทะเลสาบ", "น้ำตก", "ลำธาร", "สระน้ำ", "คลื่น",
+                "น้ำพุ", "หนองน้ำ", "ภูเขา", "เนินเขา", "หุบเขา", "ถ้ำ", "หน้าผา", "เกาะ", "ชายหาด", "ทะเลทราย",
+                "หิน", "ทราย", "ดิน", "ภูเขาไฟ", "หุบเหว", "ท้องฟ้า", "ดวงอาทิตย์", "ดวงจันทร์", "ดวงดาว", "ก้อนเมฆ",
+                "รุ้งกินน้ำ", "เส้นขอบฟ้า", "ฝน", "ลม", "หิมะ", "หมอก", "พายุ", "ฟ้าผ่า", "ฟ้าร้อง", "น้ำค้าง"
+            ],
+            "ผลไม้": [
+                "กล้วย", "มะม่วง", "ส้ม", "แตงโม", "สับปะรด", "ทุเรียน", "มังคุด", "เงาะ", "ลำไย", "ลิ้นจี่",
+                "ลองกอง", "ลางสาด", "ชมพู่", "ฝรั่ง", "มะละกอ", "ขนุน", "น้อยหน่า", "ละมุด", "กระท้อน", "ส้มโอ",
+                "มะพร้าว", "มะขาม", "มะเฟือง", "มะไฟ", "มะปราง", "มะยม", "พุทรา", "เสาวรส", "แก้วมังกร", "ทับทิม",
+                "สละ", "ระกำ", "ลูกตาล", "อินทผลัม", "แอปเปิล", "องุ่น", "สตรอว์เบอร์รี", "บลูเบอร์รี", "เชอร์รี", "กีวี",
+                "อะโวคาโด", "ลูกพลับ", "ลูกพีช", "ลูกแพร์", "สาลี่", "แคนตาลูป", "เมลอน", "ลูกพรุน", "ลูกเกด", "มัลเบอร์รี"
+            ],
+            "ของกิน / อาหารและขนม": [
+                "ข้าวผัด", "ผัดกะเพรา", "ต้มยำกุ้ง", "ส้มตำ", "ไก่ย่าง", "ข้าวเหนียวหมูปิ้ง", "ก๋วยเตี๋ยว", "ผัดไทย", "ราดหน้า", "ผัดซีอิ๊ว",
+                "ข้าวมันไก่", "ข้าวขาหมู", "ข้าวหมูแดง", "โจ๊ก", "ข้าวต้ม", "แกงเขียวหวาน", "พะแนง", "มัสมั่น", "ต้มข่าไก่", "ไข่เจียว",
+                "ไข่พะโล้", "ลาบหมู", "น้ำตกหมู", "ยำวุ้นเส้น", "แกงจืดเต้าหู้หมูสับ", "ขนมจีนน้ำยา", "หมูกระทะ", "สุกี้", "ชาบู", "ซูชิ",
+                "ราเมน", "พิซซ่า", "แฮมเบอร์เกอร์", "เฟรนช์ฟรายส์", "สปาเก็ตตี้", "สเต๊ก", "ขนมปังปิ้ง", "แซนด์วิช", "ปาท่องโก๋", "ซาลาเปา",
+                "ขนมจีบ", "ลูกชิ้นปิ้ง", "ไส้กรอกทอด", "กล้วยทอด", "ข้าวเหนียวมะม่วง", "บัวลอย", "ลอดช่อง", "ไอศกรีม", "เค้ก", "ชานมไข่มุก"
             ]
         };
 
@@ -370,8 +550,41 @@
         let currentStroke = [];
         let hasDrawnThisTurn = false;
         let isWordPinnedVisible = false;
+        let isVotingModalOpen = false;
+        let selectedVoteTargets = [];
+        const usedWordsByCategory = {};
 
-        // --- UI Helpers ---
+        function pickNonRepeatingWord(category) {
+            const list = WORD_CATEGORIES[category] || ["แมว"];
+            if (!Array.isArray(usedWordsByCategory[category])) {
+                usedWordsByCategory[category] = [];
+            }
+            const used = usedWordsByCategory[category];
+            let available = list.filter(w => !used.includes(w));
+            if (available.length === 0) {
+                usedWordsByCategory[category] = [];
+                available = [...list];
+            }
+            const chosenWord = available[Math.floor(Math.random() * available.length)];
+            usedWordsByCategory[category].push(chosenWord);
+            return chosenWord;
+        }
+
+        function getMaxImpostersForPlayers(playerCount) {
+            if (playerCount >= 7) return 3;
+            if (playerCount >= 5) return 2;
+            return 1;
+        }
+
+        function getRequiredVoteCount(roomData) {
+            const imposterIds = Array.isArray(roomData?.imposterIds) && roomData.imposterIds.length
+                ? roomData.imposterIds
+                : (roomData?.imposterId ? [roomData.imposterId] : []);
+            const configured = imposterIds.length || (roomData?.imposterCount || 1);
+            const maxSelectable = Math.max(1, (roomData?.players?.length || 2) - 1);
+            return Math.max(1, Math.min(maxSelectable, configured));
+        }
+
         function switchView(viewId) {
             ['viewHome', 'viewLobby', 'viewGame'].forEach(id => {
                 const el = document.getElementById(id);
@@ -379,7 +592,7 @@
             });
             const roomBadge = document.getElementById('roomBadge');
             if (roomBadge) {
-                roomBadge.classList.toggle('hidden', viewId === 'viewHome');
+                roomBadge.classList.toggle('hidden', viewId === 'viewHome' || !currentRoomCode);
             }
             const btnHeaderLeave = document.getElementById('btnHeaderLeave');
             if (btnHeaderLeave) {
@@ -445,6 +658,29 @@
             if (btnJoin) btnJoin.disabled = loading;
         }
 
+        window.updateNameInputStyle = function() {
+            const input = document.getElementById('playerNameInput');
+            const label = document.getElementById('playerNameLabel');
+            const star = document.getElementById('playerNameRequiredStar');
+            const badge = document.getElementById('playerNameBadge');
+            if (!input || !label || !star || !badge) return;
+
+            const hasValue = input.value.trim().length > 0;
+            if (hasValue) {
+                input.className = 'w-full px-4 py-3 rounded-xl bg-emerald-950/30 border-2 border-emerald-500 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/40 focus:outline-none text-white placeholder-emerald-300/60 transition';
+                label.className = 'flex items-center justify-between text-xs font-semibold text-emerald-400 mb-1.5 ml-1 transition-colors';
+                star.className = 'text-emerald-500';
+                badge.className = 'text-[11px] bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 px-2 py-0.5 rounded-full transition-colors';
+                badge.textContent = 'พร้อมเล่นแล้ว';
+            } else {
+                input.className = 'w-full px-4 py-3 rounded-xl bg-rose-950/35 border-2 border-rose-500 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/40 focus:outline-none text-white placeholder-rose-300/60 transition';
+                label.className = 'flex items-center justify-between text-xs font-semibold text-rose-400 mb-1.5 ml-1 transition-colors';
+                star.className = 'text-rose-500';
+                badge.className = 'text-[11px] bg-rose-500/20 border border-rose-500/40 text-rose-300 px-2 py-0.5 rounded-full transition-colors';
+                badge.textContent = 'จำเป็นต้องกรอก';
+            }
+        };
+
         function cleanupNetwork() {
             if (hostConn) {
                 try { hostConn.close(); } catch (e) {}
@@ -505,10 +741,86 @@
                 localRoomData.round = isFinished ? localRoomData.maxRounds : nextRound;
                 localRoomData.status = isFinished ? 'voting' : 'drawing';
                 broadcastState();
+            } else if (msg.type === 'clue') {
+                if (localRoomData.status !== 'drawing' || localRoomData.gameMode !== 'clue') return;
+                const activePlayer = localRoomData.players[localRoomData.turnIndex % localRoomData.players.length];
+                if (!activePlayer || activePlayer.id !== senderId) return;
+
+                const cleanText = String(msg.text || '').trim().slice(0, 80);
+                const totalPlayers = localRoomData.players.length;
+                const nextTurnIndex = localRoomData.turnIndex + 1;
+                const nextRound = Math.floor(nextTurnIndex / totalPlayers) + 1;
+                const isFinished = nextRound > localRoomData.maxRounds;
+
+                if (!Array.isArray(localRoomData.clues)) localRoomData.clues = [];
+                localRoomData.clues.push({
+                    playerId: senderId,
+                    playerName: activePlayer.name,
+                    color: activePlayer.color,
+                    round: localRoomData.round,
+                    text: cleanText || '(ข้ามตา)'
+                });
+                localRoomData.turnIndex = nextTurnIndex;
+                localRoomData.round = isFinished ? localRoomData.maxRounds : nextRound;
+                localRoomData.status = isFinished ? 'voting' : 'drawing';
+                broadcastState();
             } else if (msg.type === 'vote') {
                 if (localRoomData.status !== 'voting') return;
-                localRoomData.votes[senderId] = msg.targetId;
+                const requiredVotes = getRequiredVoteCount(localRoomData);
+                const rawTargets = Array.isArray(msg.targetIds)
+                    ? msg.targetIds
+                    : (msg.targetId ? [msg.targetId] : []);
+                const uniqueValidTargets = [...new Set(rawTargets)]
+                    .filter(id => id && id !== senderId && localRoomData.players.some(p => p.id === id))
+                    .slice(0, requiredVotes);
+                if (!uniqueValidTargets.length) return;
+
+                localRoomData.votes[senderId] = uniqueValidTargets;
                 if (Object.keys(localRoomData.votes).length >= localRoomData.players.length) {
+                    const voteCounts = {};
+                    Object.values(localRoomData.votes).forEach(targets => {
+                        const arr = Array.isArray(targets) ? targets : [targets];
+                        arr.forEach(targetId => {
+                            if (targetId) voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+                        });
+                    });
+                    let maxVotes = 0;
+                    let votedOutId = null;
+                    let isTie = false;
+                    Object.entries(voteCounts).forEach(([id, count]) => {
+                        if (count > maxVotes) {
+                            maxVotes = count;
+                            votedOutId = id;
+                            isTie = false;
+                        } else if (count === maxVotes && maxVotes > 0) {
+                            isTie = true;
+                        }
+                    });
+                    const imposterIds = Array.isArray(localRoomData.imposterIds) && localRoomData.imposterIds.length
+                        ? localRoomData.imposterIds
+                        : (localRoomData.imposterId ? [localRoomData.imposterId] : []);
+                    const caughtImposter = !isTie && imposterIds.includes(votedOutId);
+
+                    if (caughtImposter) {
+                        localRoomData.imposterGuesses = {};
+                        localRoomData.status = 'imposter_guess';
+                    } else {
+                        applyRoundScores(localRoomData);
+                        localRoomData.status = 'result';
+                    }
+                }
+                broadcastState();
+            } else if (msg.type === 'imposter_guess') {
+                if (localRoomData.status !== 'imposter_guess') return;
+                const imposterIds = Array.isArray(localRoomData.imposterIds) && localRoomData.imposterIds.length
+                    ? localRoomData.imposterIds
+                    : (localRoomData.imposterId ? [localRoomData.imposterId] : []);
+                if (!imposterIds.includes(senderId)) return;
+
+                if (!localRoomData.imposterGuesses) localRoomData.imposterGuesses = {};
+                localRoomData.imposterGuesses[senderId] = String(msg.guess || '').trim();
+
+                if (Object.keys(localRoomData.imposterGuesses).length >= imposterIds.length) {
                     applyRoundScores(localRoomData);
                     localRoomData.status = 'result';
                 }
@@ -527,6 +839,29 @@
                     localRoomData.status = 'voting';
                 }
                 broadcastState();
+            } else if (msg.type === 'update_settings') {
+                if (senderId !== localRoomData.hostId) return;
+                if (msg.data) {
+                    if (typeof msg.data.imposterCount === 'number') {
+                        localRoomData.imposterCount = msg.data.imposterCount;
+                    }
+                    if (typeof msg.data.maxRounds === 'number') {
+                        localRoomData.maxRounds = msg.data.maxRounds;
+                    }
+                    if (typeof msg.data.categorySetting === 'string') {
+                        localRoomData.categorySetting = msg.data.categorySetting;
+                    }
+                    if (typeof msg.data.gameMode === 'string') {
+                        localRoomData.gameMode = msg.data.gameMode;
+                    }
+                }
+                broadcastState();
+            } else if (msg.type === 'start_game') {
+                if (senderId !== localRoomData.hostId) return;
+                executeStartGame();
+            } else if (msg.type === 'play_again') {
+                if (senderId !== localRoomData.hostId) return;
+                executePlayAgain();
             }
         }
 
@@ -536,8 +871,11 @@
 
             const votes = roomData.votes || {};
             const voteCounts = {};
-            Object.values(votes).forEach(targetId => {
-                voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+            Object.values(votes).forEach(targets => {
+                const arr = Array.isArray(targets) ? targets : [targets];
+                arr.forEach(targetId => {
+                    if (targetId) voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+                });
             });
 
             let maxVotes = 0;
@@ -558,17 +896,26 @@
                 : (roomData.imposterId ? [roomData.imposterId] : []);
             const caughtImposter = !isTie && imposterIds.includes(votedOutId);
 
+            const imposterGuesses = roomData.imposterGuesses || {};
+            const normalizedAnswer = String(roomData.word || '').trim().toLowerCase();
+
             const deltas = {};
             roomData.players.forEach(p => {
                 const isImposter = imposterIds.includes(p.id);
                 let delta = 0;
 
                 if (isImposter) {
-                    delta = caughtImposter ? 0 : 2;
+                    if (caughtImposter) {
+                        const guessText = String(imposterGuesses[p.id] || '').trim().toLowerCase();
+                        delta = (guessText && guessText === normalizedAnswer) ? 1 : 0;
+                    } else {
+                        delta = 2;
+                    }
                 } else {
                     if (caughtImposter) delta += 1;
-                    const myVote = votes[p.id];
-                    if (myVote && imposterIds.includes(myVote)) delta += 1;
+                    const myVotes = Array.isArray(votes[p.id]) ? votes[p.id] : (votes[p.id] ? [votes[p.id]] : []);
+                    const hitCount = [...new Set(myVotes)].filter(id => imposterIds.includes(id)).length;
+                    delta += hitCount;
                 }
 
                 p.score = (p.score || 0) + delta;
@@ -613,6 +960,7 @@
                     players: [{ id: myId, name: myName, color: PLAYER_COLORS[0], score: 0 }],
                     category: '',
                     categorySetting: 'random',
+                    gameMode: 'draw',
                     word: '',
                     imposterWord: '',
                     imposterCount: 1,
@@ -622,6 +970,7 @@
                     round: 1,
                     maxRounds: 2,
                     strokes: [],
+                    clues: [],
                     votes: {},
                     skipVotes: [],
                     scoresApplied: false,
@@ -673,6 +1022,7 @@
                 ],
                 category: '',
                 categorySetting: 'random',
+                gameMode: 'draw',
                 word: '',
                 imposterWord: '',
                 imposterCount: 1,
@@ -682,6 +1032,7 @@
                 round: 1,
                 maxRounds: 2,
                 strokes: [],
+                clues: [],
                 votes: {},
                 scoresApplied: false,
                 lastScoreDeltas: {}
@@ -689,6 +1040,17 @@
             showToast("โหมดทดสอบ (Canvas บล็อก WebSocket — ใช้บน GitHub Pages เพื่อเล่นออนไลน์)", "info");
             renderGameState(localRoomData);
         }
+
+        window.toggleJoinSection = function() {
+            const joinSection = document.getElementById('joinRoomSection');
+            const input = document.getElementById('roomCodeInput');
+            if (!joinSection) return;
+            const isHidden = joinSection.classList.contains('hidden');
+            joinSection.classList.toggle('hidden', !isHidden);
+            if (isHidden && input) {
+                setTimeout(() => input.focus(), 50);
+            }
+        };
 
         window.joinRoom = function() {
             const name = document.getElementById('playerNameInput').value.trim();
@@ -750,13 +1112,31 @@
         };
 
         window.leaveRoom = function() {
+            const modal = document.getElementById('leaveConfirmModal');
+            if (modal) modal.classList.add('hidden');
             cleanupNetwork();
             currentRoomCode = null;
             localRoomData = null;
             isHost = false;
             hasDrawnThisTurn = false;
             isDrawing = false;
+            isVotingModalOpen = false;
             switchView('viewHome');
+        };
+
+        window.openLeaveConfirm = function() {
+            const modal = document.getElementById('leaveConfirmModal');
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeLeaveConfirm = function() {
+            const modal = document.getElementById('leaveConfirmModal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.confirmLeaveRoom = function() {
+            window.closeLeaveConfirm();
+            window.leaveRoom();
         };
 
         window.kickPlayer = function(targetId) {
@@ -778,94 +1158,125 @@
             broadcastState();
         };
 
+        window.transferHost = function(targetId) {
+            if (!localRoomData || localRoomData.hostId !== myId || targetId === myId) return;
+            const targetPlayer = localRoomData.players.find(p => p.id === targetId);
+            if (!targetPlayer) return;
+
+            localRoomData.hostId = targetId;
+            showToast(`โอนสิทธิ์หัวหน้าห้องให้ ${targetPlayer.name} แล้ว`, "success");
+            broadcastState();
+        };
+
         window.updateImposterCount = function(value) {
-            if (!isHost || !localRoomData) return;
-            const maxAllowed = Math.max(1, localRoomData.players.length - 1);
+            if (!localRoomData || localRoomData.hostId !== myId) return;
+            const maxAllowed = Math.max(1, Math.min(getMaxImpostersForPlayers(localRoomData.players.length), localRoomData.players.length - 1));
             const parsed = Math.max(1, Math.min(maxAllowed, parseInt(value, 10) || 1));
             localRoomData.imposterCount = parsed;
-            broadcastState();
+            if (isHost) broadcastState();
+            else if (hostConn && hostConn.open) hostConn.send({ type: 'update_settings', data: { imposterCount: parsed } });
         };
 
         window.updateMaxRounds = function(value) {
-            if (!isHost || !localRoomData) return;
+            if (!localRoomData || localRoomData.hostId !== myId) return;
             const parsed = Math.max(1, Math.min(5, parseInt(value, 10) || 2));
             localRoomData.maxRounds = parsed;
-            broadcastState();
+            if (isHost) broadcastState();
+            else if (hostConn && hostConn.open) hostConn.send({ type: 'update_settings', data: { maxRounds: parsed } });
         };
 
         window.updateCategorySetting = function(value) {
-            if (!isHost || !localRoomData) return;
-            const allowed = ['random', 'สัตว์', 'ของใช้'];
-            localRoomData.categorySetting = allowed.includes(value) ? value : 'random';
-            broadcastState();
+            if (!localRoomData || localRoomData.hostId !== myId) return;
+            const allowed = ['random', 'สัตว์บก', 'แมงและแมลง', 'สัตว์น้ำ', 'ของใช้ในบ้าน', 'ของใช้นอกบ้าน', 'ธรรมชาติ', 'ผลไม้', 'ของกิน / อาหารและขนม'];
+            const nextCat = allowed.includes(value) ? value : 'random';
+            localRoomData.categorySetting = nextCat;
+            if (isHost) broadcastState();
+            else if (hostConn && hostConn.open) hostConn.send({ type: 'update_settings', data: { categorySetting: nextCat } });
+        };
+
+        window.updateGameModeSetting = function(value) {
+            if (!localRoomData || localRoomData.hostId !== myId) return;
+            const allowed = ['draw', 'clue'];
+            const nextMode = allowed.includes(value) ? value : 'draw';
+            localRoomData.gameMode = nextMode;
+            if (isHost) broadcastState();
+            else if (hostConn && hostConn.open) hostConn.send({ type: 'update_settings', data: { gameMode: nextMode } });
         };
 
         window.startGame = function() {
-            if (!isHost || !localRoomData) return;
+            if (!localRoomData || localRoomData.hostId !== myId) return;
             if (localRoomData.players.length < 2) {
                 return showToast("ต้องมีผู้เล่นอย่างน้อย 2 คนจึงจะเริ่มเกมได้", "error");
             }
-
-            const categories = Object.keys(WORD_CATEGORIES);
-            const selectedSetting = localRoomData.categorySetting || 'random';
-            const randomCategory = (selectedSetting !== 'random' && WORD_CATEGORIES[selectedSetting])
-                ? selectedSetting
-                : categories[Math.floor(Math.random() * categories.length)];
-            const wordList = WORD_CATEGORIES[randomCategory];
-            const mainWord = wordList[Math.floor(Math.random() * wordList.length)];
-            let imposterWord = mainWord;
-            while (imposterWord === mainWord && wordList.length > 1) {
-                imposterWord = wordList[Math.floor(Math.random() * wordList.length)];
+            if (!isHost && hostConn && hostConn.open) {
+                hostConn.send({ type: 'start_game' });
+                return;
             }
+            executeStartGame();
+        };
 
-            const maxAllowed = Math.max(1, localRoomData.players.length - 1);
-            const targetImposters = Math.max(1, Math.min(maxAllowed, localRoomData.imposterCount || 1));
+        function executeStartGame() {
+            if (!localRoomData || localRoomData.players.length < 2) return;
 
-            // Fisher-Yates shuffle with fairness weight to avoid host getting Imposter repeatedly
-            const prevImposters = new Set(Array.isArray(localRoomData.imposterIds) ? localRoomData.imposterIds : []);
-            const weightedPool = localRoomData.players.map(p => {
-                let weight = Math.random();
-                if (prevImposters.has(p.id)) weight *= 0.35;
-                if (p.id === localRoomData.hostId && localRoomData.players.length > 2 && Math.random() < 0.55) {
-                    weight *= 0.45;
-                }
-                return { id: p.id, score: weight };
-            });
-
-            // Add a full Fisher-Yates tie-breaker shuffle
-            const ids = weightedPool.map(item => item.id);
-            for (let i = ids.length - 1; i > 0; i--) {
+            // สุ่มลำดับผู้เล่นทั้งหมด เพื่อให้คนเริ่มคนแรกไม่จำเป็นต้องเป็นหัวหน้าห้อง
+            const shuffledPlayers = [...localRoomData.players];
+            for (let i = shuffledPlayers.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
-                [ids[i], ids[j]] = [ids[j], ids[i]];
+                [shuffledPlayers[i], shuffledPlayers[j]] = [shuffledPlayers[j], shuffledPlayers[i]];
             }
-            const scoreMap = new Map(weightedPool.map(item => [item.id, item.score]));
-            ids.sort((a, b) => (scoreMap.get(b) || 0) - (scoreMap.get(a) || 0));
+            localRoomData.players = shuffledPlayers;
 
-            const selectedImposters = ids.slice(0, targetImposters);
+            // เลือกหมวดหมู่และคำศัพท์
+            // เลือกหมวดหมู่และคำศัพท์ (สุ่มไม่ให้ซ้ำจนกว่าจะครบทุกคำในหมวด)
+            const categories = Object.keys(WORD_CATEGORIES);
+            const chosenCategory = (localRoomData.categorySetting && WORD_CATEGORIES[localRoomData.categorySetting])
+                ? localRoomData.categorySetting
+                : categories[Math.floor(Math.random() * categories.length)];
+            const chosenWord = pickNonRepeatingWord(chosenCategory);
 
-            localRoomData.category = randomCategory;
-            localRoomData.word = mainWord;
+            // สุ่ม Imposter ตามจำนวนที่ตั้งค่าไว้ (น้อยกว่าจำนวนผู้เล่นเสมอ)
+            const maxImposters = Math.max(1, localRoomData.players.length - 1);
+            const imposterCount = Math.max(1, Math.min(maxImposters, localRoomData.imposterCount || 1));
+            const playerIds = localRoomData.players.map(p => p.id);
+            for (let i = playerIds.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [playerIds[i], playerIds[j]] = [playerIds[j], playerIds[i]];
+            }
+            const imposterIds = playerIds.slice(0, imposterCount);
+
+            localRoomData.category = chosenCategory;
+            localRoomData.word = chosenWord;
             localRoomData.imposterWord = '';
-            localRoomData.imposterCount = targetImposters;
-            localRoomData.imposterIds = selectedImposters;
-            localRoomData.imposterId = selectedImposters[0] || '';
+            localRoomData.imposterIds = imposterIds;
+            localRoomData.imposterId = imposterIds[0] || '';
             localRoomData.turnIndex = 0;
             localRoomData.round = 1;
-            localRoomData.maxRounds = Math.max(1, Math.min(5, parseInt(localRoomData.maxRounds, 10) || 2));
             localRoomData.strokes = [];
+            localRoomData.clues = [];
             localRoomData.votes = {};
             localRoomData.skipVotes = [];
             localRoomData.scoresApplied = false;
             localRoomData.lastScoreDeltas = {};
             localRoomData.status = 'drawing';
             hasDrawnThisTurn = false;
+            isVotingModalOpen = false;
             broadcastState();
-        };
+        }
 
         window.playAgain = function() {
-            if (!isHost || !localRoomData) return;
+            if (!localRoomData || localRoomData.hostId !== myId) return;
+            if (!isHost && hostConn && hostConn.open) {
+                hostConn.send({ type: 'play_again' });
+                return;
+            }
+            executePlayAgain();
+        };
+
+        function executePlayAgain() {
+            if (!localRoomData) return;
             localRoomData.status = 'lobby';
             localRoomData.strokes = [];
+            localRoomData.clues = [];
             localRoomData.votes = {};
             localRoomData.skipVotes = [];
             localRoomData.scoresApplied = false;
@@ -874,7 +1285,7 @@
             localRoomData.round = 1;
             hasDrawnThisTurn = false;
             broadcastState();
-        };
+        }
 
         function renderGameState(data) {
             if (!data) return;
@@ -888,19 +1299,28 @@
                 const lobbyList = document.getElementById('lobbyPlayerList');
                 if (lobbyList) {
                     lobbyList.innerHTML = data.players.map(p => {
-                        const canKick = amIHost && p.id !== myId;
+                        const canManage = amIHost && p.id !== myId;
                         return `
                         <div class="relative bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3 flex flex-col items-center gap-2 text-center">
-                            ${canKick ? `
-                                <button onclick="kickPlayer('${p.id}')" title="เตะผู้เล่น"
-                                    class="absolute top-2 right-2 w-6 h-6 rounded-full bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white flex items-center justify-center text-xs transition border border-rose-500/30">
-                                    <i class="fa-solid fa-xmark"></i>
-                                </button>
+                            ${canManage ? `
+                                <div class="absolute top-2 right-2 flex items-center gap-1">
+                                    <button onclick="transferHost('${p.id}')" title="โอนสิทธิ์หัวหน้าห้อง"
+                                        class="w-6 h-6 rounded-full bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-900 flex items-center justify-center text-[10px] transition border border-amber-500/30">
+                                        <i class="fa-solid fa-crown"></i>
+                                    </button>
+                                    <button onclick="kickPlayer('${p.id}')" title="เตะผู้เล่น"
+                                        class="w-6 h-6 rounded-full bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white flex items-center justify-center text-xs transition border border-rose-500/30">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
                             ` : ''}
                             <div class="w-12 h-12 rounded-full flex items-center justify-center text-white text-lg font-bold shadow-md" style="background-color: ${p.color}">
                                 ${p.name.charAt(0).toUpperCase()}
                             </div>
                             <div class="text-sm font-medium truncate w-full">${p.name} ${p.id === data.hostId ? '👑' : ''}</div>
+                            <span class="px-2 py-0.5 rounded-lg bg-slate-900/80 border border-slate-600/60 text-xs font-bold text-amber-300">
+                                <i class="fa-solid fa-trophy text-[10px] mr-1"></i>${p.score || 0} คะแนน
+                            </span>
                         </div>
                         `;
                     }).join('');
@@ -914,11 +1334,12 @@
                 const imposterSelect = document.getElementById('imposterCountSelect');
                 if (hostSettingsBox) hostSettingsBox.classList.toggle('hidden', !amIHost);
                 if (imposterSelect) {
-                    const maxImposters = Math.max(1, Math.min(3, data.players.length - 1));
+                    const maxImposters = Math.max(1, Math.min(getMaxImpostersForPlayers(data.players.length), data.players.length - 1));
                     const currentVal = Math.max(1, Math.min(maxImposters, data.imposterCount || 1));
                     imposterSelect.innerHTML = Array.from({ length: maxImposters }, (_, i) => i + 1)
                         .map(n => `<option value="${n}" ${n === currentVal ? 'selected' : ''}>${n} คน</option>`)
                         .join('');
+                    imposterSelect.disabled = maxImposters <= 1;
                     data.imposterCount = currentVal;
                 }
                 const maxRoundsSelect = document.getElementById('maxRoundsSelect');
@@ -928,13 +1349,43 @@
                 }
                 const categorySelect = document.getElementById('categorySelect');
                 if (categorySelect) {
-                    const allowed = ['random', 'สัตว์', 'ของใช้'];
+                    const allowed = ['random', 'สัตว์บก', 'แมงและแมลง', 'สัตว์น้ำ', 'ของใช้ในบ้าน', 'ของใช้นอกบ้าน', 'ธรรมชาติ', 'ผลไม้', 'ของกิน / อาหารและขนม'];
                     const currentCat = allowed.includes(data.categorySetting) ? data.categorySetting : 'random';
                     categorySelect.value = currentCat;
+                }
+                const gameModeSelect = document.getElementById('gameModeSelect');
+                if (gameModeSelect) {
+                    const allowedModes = ['draw', 'clue'];
+                    const currentMode = allowedModes.includes(data.gameMode) ? data.gameMode : 'draw';
+                    gameModeSelect.value = currentMode;
                 }
                 const rulesMaxRounds = document.getElementById('rulesMaxRounds');
                 if (rulesMaxRounds) {
                     rulesMaxRounds.textContent = String(currentRounds);
+                }
+                const currentMode = (data.gameMode === 'clue') ? 'clue' : 'draw';
+                const modeText = currentMode === 'clue' ? 'โหมดพิมพ์คำใบ้' : 'โหมดวาดรูป';
+                const rulesModeLabel = document.getElementById('rulesModeLabel');
+                const rulesList = document.getElementById('rulesList');
+                if (rulesModeLabel) {
+                    rulesModeLabel.textContent = modeText;
+                }
+                if (rulesList) {
+                    if (currentMode === 'clue') {
+                        rulesList.innerHTML = `
+                            <li>ทุกคนได้คำเดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter</span> ที่ไม่รู้</li>
+                            <li>ผลัดกันพิมพ์คำใบ้ลงกระดาน คนละ 1 ครั้งต่อตา วนให้ครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">${currentRounds}</span> รอบ</li>
+                            <li>พิมพ์ครบแล้ว ทุกคนช่วยกันคุยและโหวตว่าใครคือ Imposter</li>
+                            <li>Imposter ทายคำศัพท์</li>
+                        `;
+                    } else {
+                        rulesList.innerHTML = `
+                            <li>ทุกคนได้คำเดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter</span> ที่ไม่รู้</li>
+                            <li>ผลัดกันวาดบนกระดาน ลากเส้นได้แค่ 1 เส้นต่อตา วนให้ครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">${currentRounds}</span> รอบ</li>
+                            <li>วาดครบแล้ว ทุกคนช่วยกันคุยและโหวตว่าใครคือ Imposter</li>
+                            <li>Imposter ทายคำศัพท์</li>
+                        `;
+                    }
                 }
                 return;
             }
@@ -964,12 +1415,14 @@
             // Players Sidebar
             document.getElementById('playerCountBadge').textContent = data.players.length;
             const activePlayer = data.players[data.turnIndex % data.players.length];
+            const isClueMode = data.gameMode === 'clue';
             const gamePlayerList = document.getElementById('gamePlayerList');
             gamePlayerList.innerHTML = data.players.map((p, idx) => {
                 const isTurn = data.status === 'drawing' && (idx === (data.turnIndex % data.players.length));
                 const hasVoted = data.votes && data.votes[p.id];
                 const score = p.score || 0;
                 const delta = (data.status === 'result' && data.lastScoreDeltas) ? (data.lastScoreDeltas[p.id] || 0) : 0;
+                const turnLabel = isClueMode ? 'กำลังพิมพ์คำใบ้...' : 'กำลังวาดเส้น...';
                 return `
                     <div class="p-2.5 rounded-xl border ${isTurn ? 'active-turn bg-amber-500/10 border-amber-500' : 'bg-slate-800/60 border-slate-700/60'} flex items-center justify-between gap-2 transition">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -978,7 +1431,7 @@
                             </div>
                             <div class="truncate">
                                 <div class="text-sm font-medium truncate">${p.name} ${p.id === myId ? '<span class="text-xs text-indigo-400">(คุณ)</span>' : ''}</div>
-                                ${isTurn ? '<div class="text-[10px] text-amber-400 font-semibold">กำลังวาดเส้น...</div>' : ''}
+                                ${isTurn ? `<div class="text-[10px] text-amber-400 font-semibold">${turnLabel}</div>` : ''}
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
@@ -995,33 +1448,57 @@
             document.getElementById('roundBadge').textContent = `รอบ ${Math.min(data.round, data.maxRounds)}/${data.maxRounds}`;
             const isMyTurn = data.status === 'drawing' && activePlayer && activePlayer.id === myId;
 
-            const btnSkipToVote = document.getElementById('btnSkipToVote');
-            const skipVoteCountBadge = document.getElementById('skipVoteCountBadge');
-            if (btnSkipToVote && skipVoteCountBadge) {
-                const isDrawingPhase = data.status === 'drawing';
-                btnSkipToVote.classList.toggle('hidden', !isDrawingPhase);
-                if (isDrawingPhase) {
-                    const validIds = new Set(data.players.map(p => p.id));
-                    const skipVotes = Array.isArray(data.skipVotes)
-                        ? data.skipVotes.filter(id => validIds.has(id))
-                        : [];
-                    const requiredVotes = Math.ceil(data.players.length * 0.7);
-                    const hasRequested = skipVotes.includes(myId);
+            const canvasBoardContainer = document.getElementById('canvasBoardContainer');
+            const clueBoardContainer = document.getElementById('clueBoardContainer');
+            const drawToolbar = document.getElementById('drawToolbar');
+            if (canvasBoardContainer) canvasBoardContainer.classList.toggle('hidden', isClueMode);
+            if (clueBoardContainer) {
+                clueBoardContainer.classList.toggle('hidden', !isClueMode);
+                clueBoardContainer.style.display = isClueMode ? 'flex' : 'none';
+            }
+            if (drawToolbar) drawToolbar.classList.toggle('hidden', isClueMode);
 
-                    skipVoteCountBadge.textContent = `${skipVotes.length}/${requiredVotes}`;
-                    btnSkipToVote.disabled = hasRequested;
-                    btnSkipToVote.classList.toggle('opacity-60', hasRequested);
-                    btnSkipToVote.classList.toggle('cursor-not-allowed', hasRequested);
-                    btnSkipToVote.title = hasRequested
-                        ? `คุณกดขอโหวตแล้ว (รอครบ 70% = ${requiredVotes} คน)`
-                        : `กดเพื่อขอโหวตก่อนครบจำนวนรอบ (ต้องครบ 70% = ${requiredVotes} คน)`;
+            if (isClueMode && clueBoardContainer) {
+                const clueFeed = document.getElementById('clueFeed');
+                const clueInputBar = document.getElementById('clueInputBar');
+                const clueTurnHint = document.getElementById('clueTurnHint');
+                const clues = Array.isArray(data.clues) ? data.clues : [];
+                if (clueFeed) {
+                    clueFeed.innerHTML = clues.length
+                        ? clues.map(c => `
+                            <div class="bg-slate-800/80 border border-slate-700/70 rounded-xl px-3 py-2 flex items-start gap-2.5">
+                                <span class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5" style="background-color:${c.color || '#6366f1'}">
+                                    ${(c.playerName || '?').charAt(0).toUpperCase()}
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                                        <span class="font-semibold text-slate-200 truncate">${c.playerName || ''}</span>
+                                        <span>รอบ ${c.round || 1}</span>
+                                    </div>
+                                    <div class="text-sm text-white break-words mt-0.5">${c.text}</div>
+                                </div>
+                            </div>
+                        `).join('')
+                        : '<div class="text-xs text-slate-500 text-center py-8">ยังไม่มีคำใบ้ เริ่มพิมพ์ได้เลย!</div>';
+                    clueFeed.scrollTop = clueFeed.scrollHeight;
+                }
+                if (clueInputBar) {
+                    const showClueInput = data.status === 'drawing' && isMyTurn;
+                    clueInputBar.classList.toggle('hidden', !showClueInput);
+                    clueInputBar.style.display = showClueInput ? 'flex' : 'none';
+                }
+                if (clueTurnHint) {
+                    clueTurnHint.textContent = data.status === 'drawing'
+                        ? (isMyTurn ? 'ถึงตาคุณพิมพ์คำใบ้แล้ว!' : `กำลังรอ ${activePlayer?.name || ''} พิมพ์...`)
+                        : 'จบรอบพิมพ์คำใบ้แล้ว';
                 }
             }
             
             document.getElementById('turnStatusText').textContent = 
-                data.status === 'drawing' ? (isMyTurn ? "ตาของคุณแล้ว! ลาก 1 เส้น" : `ตาของ ${activePlayer?.name || ''}`) :
-                data.status === 'voting' ? "กำลังโหวตหาตัวปลอม" : "จบเกม";
-
+                data.status === 'drawing'
+                    ? (isMyTurn ? (isClueMode ? "ตาของคุณแล้ว! พิมพ์คำใบ้" : "ตาของคุณแล้ว! ลาก 1 เส้น") : `ตาของ ${activePlayer?.name || ''}`)
+                    : data.status === 'voting' ? "กำลังโหวตหาตัวปลอม" :
+                data.status === 'imposter_guess' ? "รอ Imposter ทายคำศัพท์" : "จบเกม";
             document.getElementById('canvasHint').textContent = isMyTurn 
                 ? "✏️ แตะแล้วลากวาด 1 เส้น (ห้ามยกปากกาจนกว่าจะเสร็จ)" 
                 : `กำลังรอ ${activePlayer?.name || ''} วาดรูป...`;
@@ -1031,25 +1508,84 @@
             // Redraw all strokes
             redrawAllStrokes(data.strokes || []);
 
-            // Voting UI
+            // Voting UI (after drawing finishes, show a button below canvas first; only show overlay when clicked)
+            const isVotingPhase = data.status === 'voting';
+            if (!isVotingPhase) {
+                isVotingModalOpen = false;
+                selectedVoteTargets = [];
+            }
+            const readyToVoteBar = document.getElementById('readyToVoteBar');
+            if (readyToVoteBar) {
+                readyToVoteBar.classList.toggle('hidden', !(isVotingPhase && !isVotingModalOpen));
+            }
             const votingOverlay = document.getElementById('votingOverlay');
-            votingOverlay.classList.toggle('hidden', data.status !== 'voting');
-            if (data.status === 'voting') {
-                const alreadyVoted = data.votes && data.votes[myId];
+            votingOverlay.classList.toggle('hidden', !(isVotingPhase && isVotingModalOpen));
+            if (isVotingPhase) {
+                const requiredVotes = getRequiredVoteCount(data);
+                const myVoteEntry = data.votes ? data.votes[myId] : null;
+                const alreadyVoted = Array.isArray(myVoteEntry) ? myVoteEntry.length > 0 : Boolean(myVoteEntry);
+                const submittedTargets = Array.isArray(myVoteEntry) ? myVoteEntry : (myVoteEntry ? [myVoteEntry] : []);
+                selectedVoteTargets = selectedVoteTargets.filter(id => id !== myId && data.players.some(p => p.id === id)).slice(0, requiredVotes);
+
+                const instructionEl = document.getElementById('votingInstructionText');
+                if (instructionEl) {
+                    instructionEl.textContent = requiredVotes > 1
+                        ? `เลือกผู้ต้องสงสัย ${requiredVotes} คน (ตรงตามจำนวน Imposter)`
+                        : 'ใครคือ Imposter? เลือกโหวตเลย';
+                }
+
                 document.getElementById('voteWaitingText').classList.toggle('hidden', !alreadyVoted);
                 const grid = document.getElementById('votingGrid');
                 grid.innerHTML = data.players.map(p => {
                     const isSelf = p.id === myId;
+                    const activeTargets = alreadyVoted ? submittedTargets : selectedVoteTargets;
+                    const isSelected = activeTargets.includes(p.id);
                     return `
-                        <button onclick="castVote('${p.id}')" ${alreadyVoted || isSelf ? 'disabled' : ''} 
+                        <button onclick="toggleVoteSelection('${p.id}')" ${alreadyVoted || isSelf ? 'disabled' : ''} 
                             class="p-3 rounded-xl border transition flex flex-col items-center gap-1
-                            ${alreadyVoted && data.votes[myId] === p.id ? 'bg-amber-500/30 border-amber-400' : 'bg-slate-800/90 border-slate-600 hover:border-amber-400 hover:bg-slate-700'}
+                            ${isSelected ? 'bg-amber-500/30 border-amber-400 ring-2 ring-amber-400/50' : 'bg-slate-800/90 border-slate-600 hover:border-amber-400 hover:bg-slate-700'}
                             ${alreadyVoted || isSelf ? 'opacity-60 cursor-not-allowed' : ''}">
                             <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold" style="background-color:${p.color}">${p.name.charAt(0).toUpperCase()}</div>
                             <span class="text-xs font-medium truncate w-full">${p.name}${isSelf ? ' (คุณ)' : ''}</span>
                         </button>
                     `;
                 }).join('');
+
+                const btnSubmitVotes = document.getElementById('btnSubmitVotes');
+                const selectedVoteCountEl = document.getElementById('selectedVoteCount');
+                const requiredVoteCountEl = document.getElementById('requiredVoteCount');
+                if (btnSubmitVotes) {
+                    btnSubmitVotes.classList.toggle('hidden', alreadyVoted);
+                    btnSubmitVotes.disabled = selectedVoteTargets.length !== requiredVotes;
+                }
+                if (selectedVoteCountEl) selectedVoteCountEl.textContent = String(selectedVoteTargets.length);
+                if (requiredVoteCountEl) requiredVoteCountEl.textContent = String(requiredVotes);
+            }
+            if (isVotingPhase && !isVotingModalOpen) {
+                document.getElementById('canvasHint').textContent = "วาดครบแล้ว! กดปุ่ม \"โหวต\" ด้านล่างเพื่อเริ่มโหวต";
+            }
+
+            // Imposter Guess UI
+            const imposterGuessOverlay = document.getElementById('imposterGuessOverlay');
+            if (imposterGuessOverlay) {
+                const isGuessPhase = data.status === 'imposter_guess';
+                imposterGuessOverlay.classList.toggle('hidden', !isGuessPhase);
+                if (isGuessPhase) {
+                    const imposterIds = Array.isArray(data.imposterIds) && data.imposterIds.length
+                        ? data.imposterIds
+                        : (data.imposterId ? [data.imposterId] : []);
+                    const amIImposter = imposterIds.includes(myId);
+                    const hasGuessed = data.imposterGuesses && Object.prototype.hasOwnProperty.call(data.imposterGuesses, myId);
+                    const formEl = document.getElementById('imposterGuessForm');
+                    const waitEl = document.getElementById('imposterGuessWaiting');
+                    if (formEl) formEl.classList.toggle('hidden', !(amIImposter && !hasGuessed));
+                    if (waitEl) {
+                        waitEl.classList.toggle('hidden', amIImposter && !hasGuessed);
+                        waitEl.innerHTML = hasGuessed
+                            ? '<i class="fa-solid fa-check-circle mr-1 text-emerald-400"></i> ส่งคำตอบแล้ว กำลังรอ Imposter คนอื่น...'
+                            : '<i class="fa-solid fa-hourglass-half mr-1"></i> กำลังรอ Imposter พิมพ์ทายคำศัพท์...';
+                    }
+                }
             }
 
             // Result UI
@@ -1088,8 +1624,24 @@
                 document.getElementById('revealWord').textContent = data.word;
                 document.getElementById('revealImposter').textContent = imposterPlayers.length
                     ? imposterPlayers.map(p => p.name).join(', ')
-                    : "ไม่ทราบ";
-                document.getElementById('btnPlayAgain').classList.toggle('hidden', !amIHost);
+                    : '-';
+
+                const revealGuessEl = document.getElementById('revealImposterGuess');
+                if (revealGuessEl) {
+                    const guesses = data.imposterGuesses || {};
+                    const guessEntries = imposterPlayers
+                        .filter(p => Object.prototype.hasOwnProperty.call(guesses, p.id))
+                        .map(p => `${p.name}: "${guesses[p.id] || '-'}"`);
+                    if (guessEntries.length) {
+                        revealGuessEl.textContent = `คำที่ Imposter ทาย: ${guessEntries.join(' | ')}`;
+                        revealGuessEl.classList.remove('hidden');
+                    } else {
+                        revealGuessEl.classList.add('hidden');
+                    }
+                }
+
+                const btnPlayAgain = document.getElementById('btnPlayAgain');
+                if (btnPlayAgain) btnPlayAgain.classList.toggle('hidden', !amIHost);
             }
         }
 
@@ -1117,10 +1669,13 @@
         function hideWord() {
             const wordDisplay = document.getElementById('wordDisplay');
             const roleIcon = document.getElementById('roleIcon');
-            if (!wordDisplay || !roleIcon) return;
-            wordDisplay.innerHTML = `<span class="text-slate-400">•••••••</span>`;
-            roleIcon.innerHTML = `<i class="fa-solid fa-eye-slash text-slate-400"></i>`;
-            roleIcon.className = "w-10 h-10 rounded-xl bg-slate-700 flex items-center justify-center text-xl";
+            if (wordDisplay) {
+                wordDisplay.innerHTML = `<span class="text-slate-400">•••••••</span>`;
+            }
+            if (roleIcon) {
+                roleIcon.innerHTML = `<i class="fa-solid fa-eye-slash text-slate-400"></i>`;
+                roleIcon.className = "w-10 h-10 rounded-xl bg-slate-700 flex items-center justify-center text-xl";
+            }
         }
 
         function syncToggleWordButton() {
@@ -1130,27 +1685,91 @@
             if (!icon || !text || !btn) return;
 
             if (isWordPinnedVisible) {
-                icon.className = 'fa-solid fa-eye-slash';
-                text.textContent = 'ซ่อนทันที';
-                btn.className = 'select-none bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-rose-400/40';
-            } else {
                 icon.className = 'fa-solid fa-eye';
-                text.textContent = 'แสดง/ซ่อน';
+                text.textContent = 'ซ่อนทันที';
+                btn.className = 'select-none bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-rose-300/40';
+            } else {
+                icon.className = 'fa-solid fa-eye-slash';
+                text.textContent = 'ดูคำศัพท์';
                 btn.className = 'select-none bg-slate-700/90 hover:bg-slate-600 text-slate-200 text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-slate-500/40';
             }
         }
 
         window.toggleWordLock = function() {
             isWordPinnedVisible = !isWordPinnedVisible;
-            if (isWordPinnedVisible) {
-                showWord();
-            } else {
-                hideWord();
-            }
+            if (isWordPinnedVisible) showWord();
+            else hideWord();
             syncToggleWordButton();
         };
 
+        window.toggleVoteSelection = function(targetId) {
+            if (!localRoomData || localRoomData.status !== 'voting' || targetId === myId) return;
+            const myVoteEntry = localRoomData.votes ? localRoomData.votes[myId] : null;
+            if (Array.isArray(myVoteEntry) ? myVoteEntry.length > 0 : Boolean(myVoteEntry)) return;
+
+            const requiredVotes = getRequiredVoteCount(localRoomData);
+            const idx = selectedVoteTargets.indexOf(targetId);
+            if (idx >= 0) {
+                selectedVoteTargets.splice(idx, 1);
+            } else {
+                if (requiredVotes === 1) {
+                    selectedVoteTargets = [targetId];
+                } else if (selectedVoteTargets.length < requiredVotes) {
+                    selectedVoteTargets.push(targetId);
+                } else {
+                    showToast(`เลือกได้สูงสุด ${requiredVotes} คนครับ`, "info");
+                    return;
+                }
+            }
+            renderGameState(localRoomData);
+        };
+
+        window.submitSelectedVotes = function() {
+            if (!localRoomData || localRoomData.status !== 'voting') return;
+            const requiredVotes = getRequiredVoteCount(localRoomData);
+            if (selectedVoteTargets.length !== requiredVotes) {
+                return showToast(`กรุณาเลือกให้ครบ ${requiredVotes} คนก่อนยืนยัน`, "error");
+            }
+            const targets = [...selectedVoteTargets];
+            selectedVoteTargets = [];
+            if (isHost) {
+                handleHostMessage(myId, { type: 'vote', targetIds: targets });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'vote', targetIds: targets });
+            }
+        };
+
+        window.castVote = function(targetId) {
+            window.toggleVoteSelection(targetId);
+        };
+
+        window.toggleWordListDropdown = function() {
+            const content = document.getElementById('wordListDropdownContent');
+            const chevron = document.getElementById('wordListChevron');
+            if (!content) return;
+            const isHidden = content.classList.contains('hidden');
+            if (isHidden && !content.dataset.loaded) {
+                content.innerHTML = Object.entries(WORD_CATEGORIES).map(([cat, words]) => `
+                    <div>
+                        <div class="text-xs font-bold text-amber-400 mb-1.5">${cat} (${words.length} คำ)</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${words.map(w => `<span class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-slate-200 text-xs">${w}</span>`).join('')}
+                        </div>
+                    </div>
+                `).join('');
+                content.dataset.loaded = 'true';
+            }
+            content.classList.toggle('hidden', !isHidden);
+            if (chevron) chevron.classList.toggle('rotate-180', isHidden);
+        };
+
         // --- Voting ---
+        window.openVotingOverlay = function() {
+            if (!localRoomData || localRoomData.status !== 'voting') return;
+            isVotingModalOpen = true;
+            renderGameState(localRoomData);
+        };
+
         window.requestSkipToVote = function() {
             if (!localRoomData || localRoomData.status !== 'drawing') return;
             if (isHost) {
@@ -1166,6 +1785,19 @@
                 handleHostMessage(myId, { type: 'vote', targetId: targetId });
             } else if (hostConn && hostConn.open) {
                 hostConn.send({ type: 'vote', targetId: targetId });
+            }
+        };
+
+        window.submitImposterGuess = function() {
+            if (!localRoomData || localRoomData.status !== 'imposter_guess') return;
+            const input = document.getElementById('imposterGuessInput');
+            const guess = input ? input.value.trim() : '';
+            if (!guess) return showToast("กรุณาพิมพ์คำตอบก่อนส่งครับ", "error");
+            if (input) input.value = '';
+            if (isHost) {
+                handleHostMessage(myId, { type: 'imposter_guess', guess: guess });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'imposter_guess', guess: guess });
             }
         };
 
@@ -1259,6 +1891,23 @@
 
         window.passTurnManually = function() {
             submitStroke([]);
+        };
+
+        window.submitClue = function() {
+            if (!localRoomData || localRoomData.status !== 'drawing' || localRoomData.gameMode !== 'clue') return;
+            const activePlayer = localRoomData.players[localRoomData.turnIndex % localRoomData.players.length];
+            if (!activePlayer || activePlayer.id !== myId) return;
+
+            const input = document.getElementById('clueInput');
+            const text = input ? input.value.trim() : '';
+            if (!text) return showToast("กรุณาพิมพ์คำใบ้ก่อนส่งครับ", "error");
+            if (input) input.value = '';
+
+            if (isHost) {
+                handleHostMessage(myId, { type: 'clue', text: text });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'clue', text: text });
+            }
         };
 
         // Mouse & Touch Events
