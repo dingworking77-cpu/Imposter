@@ -1623,7 +1623,7 @@
                 : (data.imposterId ? [data.imposterId] : []);
             const amIImposterForOverlay = imposterIdsForOverlay.includes(myId);
             const isOverlayPhase = (data.status === 'voting' && isVotingModalOpen)
-                || (data.status === 'imposter_guess' && amIImposterForOverlay)
+                || data.status === 'imposter_guess'
                 || data.status === 'result';
             if (canvasBoardContainer) {
                 canvasBoardContainer.classList.toggle('hidden', isClueMode && !isOverlayPhase);
@@ -1773,11 +1773,15 @@
 
             // Result UI
             const resultOverlay = document.getElementById('resultOverlay');
-            resultOverlay.classList.toggle('hidden', data.status !== 'result');
-            if (data.status === 'result') {
+            const showResultForMe = data.status === 'result' || (data.status === 'imposter_guess' && !amIImposterForOverlay);
+            resultOverlay.classList.toggle('hidden', !showResultForMe);
+            if (showResultForMe) {
                 const voteCounts = {};
-                Object.values(data.votes || {}).forEach(targetId => {
-                    voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+                Object.values(data.votes || {}).forEach(targets => {
+                    const arr = Array.isArray(targets) ? targets : [targets];
+                    arr.forEach(targetId => {
+                        if (targetId) voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+                    });
                 });
 
                 let maxVotes = 0;
@@ -1824,6 +1828,9 @@
                         });
                     if (guessEntries.length) {
                         revealGuessEl.innerHTML = `<div class="mb-1 text-slate-400">ผลการทายคำศัพท์ของ Imposter</div>${guessEntries.join('')}`;
+                        revealGuessEl.classList.remove('hidden');
+                    } else if (data.status === 'imposter_guess') {
+                        revealGuessEl.innerHTML = `<div class="text-amber-300 font-medium"><i class="fa-solid fa-hourglass-half mr-1"></i> กำลังรอ Imposter พิมพ์ทายคำศัพท์...</div>`;
                         revealGuessEl.classList.remove('hidden');
                     } else {
                         revealGuessEl.classList.add('hidden');
