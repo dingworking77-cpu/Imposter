@@ -572,6 +572,50 @@
         let isVotingModalOpen = false;
         let selectedVoteTargets = [];
         const usedWordsByCategory = {};
+        let lastImposterIds = [];
+        let imposterBag = [];
+
+        function getSecureRandomInt(max) {
+            if (window.crypto && window.crypto.getRandomValues) {
+                const arr = new Uint32Array(1);
+                window.crypto.getRandomValues(arr);
+                return arr[0] % max;
+            }
+            return Math.floor(Math.random() * max);
+        }
+
+        function shuffleArraySecure(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = getSecureRandomInt(i + 1);
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function pickFairImposters(playerIds, imposterCount) {
+            // ลบคนที่ออกจากห้องไปแล้วออกจากกอง
+            imposterBag = imposterBag.filter(id => playerIds.includes(id));
+
+            // หากคนในกองไม่พอสำหรับรอบนี้ ให้เติมคนที่เหลือและสับใหม่
+            if (imposterBag.length < imposterCount) {
+                const remaining = playerIds.filter(id => !imposterBag.includes(id));
+                let fresh = shuffleArraySecure(remaining);
+
+                // พยายามไม่ให้คนที่เพิ่งเป็น Imposter รอบที่แล้วขึ้นมาอยู่หน้ากอง
+                if (fresh.length > imposterCount && lastImposterIds.length > 0) {
+                    const notLast = fresh.filter(id => !lastImposterIds.includes(id));
+                    const wasLast = fresh.filter(id => lastImposterIds.includes(id));
+                    fresh = [...notLast, ...wasLast];
+                }
+                imposterBag = [...imposterBag, ...fresh];
+            }
+
+            const chosen = imposterBag.slice(0, imposterCount);
+            imposterBag = imposterBag.slice(imposterCount);
+            lastImposterIds = [...chosen];
+            return chosen;
+        }
 
         function pickNonRepeatingWord(category) {
             const list = WORD_CATEGORIES[category] || ["แมว"];
@@ -1106,26 +1150,33 @@
                 broadcastState();
             } else if (msg.type === 'clue') {
                 if (localRoomData.status !== 'drawing' || localRoomData.gameMode !== 'clue') return;
-                const activePlayer = localRoomData.players[localRoomData.turnIndex % localRoomData.players.length];
-                if (!activePlayer || activePlayer.id !== senderId) return;
-
-                const cleanText = String(msg.text || '').trim().slice(0, 80);
-                const totalPlayers = localRoomData.players.length;
-                const nextTurnIndex = localRoomData.turnIndex + 1;
-                const nextRound = Math.floor(nextTurnIndex / totalPlayers) + 1;
-                const isFinished = nextRound > localRoomData.maxRounds;
+                const senderPlayer = localRoomData.players.find(p => p.id === senderId);
+                if (!senderPlayer) return;
 
                 if (!Array.isArray(localRoomData.clues)) localRoomData.clues = [];
+                const currentRound = localRoomData.round || 1;
+                const alreadySentThisRound = localRoomData.clues.some(c => c.playerId === senderId && c.round === currentRound);
+                if (alreadySentThisRound) return;
+
+                const cleanText = String(msg.text || '').trim().slice(0, 80);
                 localRoomData.clues.push({
                     playerId: senderId,
-                    playerName: activePlayer.name,
-                    color: activePlayer.color,
-                    round: localRoomData.round,
+                    playerName: senderPlayer.name,
+                    color: senderPlayer.color,
+                    round: currentRound,
                     text: cleanText || '(ข้ามตา)'
                 });
-                localRoomData.turnIndex = nextTurnIndex;
-                localRoomData.round = isFinished ? localRoomData.maxRounds : nextRound;
-                localRoomData.status = isFinished ? 'voting' : 'drawing';
+
+                const sentCountThisRound = new Set(
+                    localRoomData.clues.filter(c => c.round === currentRound).map(c => c.playerId)
+                ).size;
+                const totalPlayers = localRoomData.players.length;
+                if (sentCountThisRound >= totalPlayers) {
+                    const nextRound = currentRound + 1;
+                    const isFinished = nextRound > localRoomData.maxRounds;
+                    localRoomData.round = isFinished ? localRoomData.maxRounds : nextRound;
+                    localRoomData.status = isFinished ? 'voting' : 'drawing';
+                }
                 broadcastState();
             } else if (msg.type === 'vote') {
                 if (localRoomData.status !== 'voting') return;
@@ -1340,30 +1391,21 @@
             if (!localRoomData || localRoomData.players.length < 2) return;
 
             // สุ่มลำดับผู้เล่นทั้งหมด เพื่อให้คนเริ่มคนแรกไม่จำเป็นต้องเป็นหัวหน้าห้อง
-            const shuffledPlayers = [...localRoomData.players];
-            for (let i = shuffledPlayers.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [shuffledPlayers[i], shuffledPlayers[j]] = [shuffledPlayers[j], shuffledPlayers[i]];
-            }
+            const shuffledPlayers = shuffleArraySecure(localRoomData.players);
             localRoomData.players = shuffledPlayers;
 
-            // เลือกหมวดหมู่และคำศัพท์
             // เลือกหมวดหมู่และคำศัพท์ (สุ่มไม่ให้ซ้ำจนกว่าจะครบทุกคำในหมวด)
             const categories = Object.keys(WORD_CATEGORIES);
             const chosenCategory = (localRoomData.categorySetting && WORD_CATEGORIES[localRoomData.categorySetting])
                 ? localRoomData.categorySetting
-                : categories[Math.floor(Math.random() * categories.length)];
+                : categories[getSecureRandomInt(categories.length)];
             const chosenWord = pickNonRepeatingWord(chosenCategory);
 
-            // สุ่ม Imposter ตามจำนวนที่ตั้งค่าไว้ (น้อยกว่าจำนวนผู้เล่นเสมอ)
+            // สุ่ม Imposter แบบยุติธรรม (Shuffle Bag ไม่ซ้ำคนเดิมจนกว่าจะครบทุกคน)
             const maxImposters = Math.max(1, localRoomData.players.length - 1);
             const imposterCount = Math.max(1, Math.min(maxImposters, localRoomData.imposterCount || 1));
             const playerIds = localRoomData.players.map(p => p.id);
-            for (let i = playerIds.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [playerIds[i], playerIds[j]] = [playerIds[j], playerIds[i]];
-            }
-            const imposterIds = playerIds.slice(0, imposterCount);
+            const imposterIds = pickFairImposters(playerIds, imposterCount);
 
             localRoomData.category = chosenCategory;
             localRoomData.word = chosenWord;
@@ -1495,7 +1537,7 @@
                     if (currentMode === 'clue') {
                         rulesList.innerHTML = `
                             <li>ทุกคนได้คำเดียวกัน ยกเว้น <span class="text-rose-400 font-semibold">Imposter</span> ที่ไม่รู้</li>
-                            <li>ผลัดกันพิมพ์คำใบ้ลงกระดาน คนละ 1 ครั้งต่อตา วนให้ครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">${currentRounds}</span> รอบ</li>
+                            <li>ใครจะพิมพ์คำใบ้ก่อนก็ได้ คนละ 1 ครั้งต่อรอบ ให้ครบ <span id="rulesMaxRounds" class="font-bold text-emerald-400">${currentRounds}</span> รอบ</li>
                             <li>พิมพ์ครบแล้ว ทุกคนช่วยกันคุยและโหวตว่าใครคือ Imposter</li>
                             <li>Imposter ทายคำศัพท์</li>
                         `;
@@ -1537,13 +1579,16 @@
             document.getElementById('playerCountBadge').textContent = data.players.length;
             const activePlayer = data.players[data.turnIndex % data.players.length];
             const isClueMode = data.gameMode === 'clue';
+            const cluesArr = Array.isArray(data.clues) ? data.clues : [];
+            const currentRoundNum = data.round || 1;
             const gamePlayerList = document.getElementById('gamePlayerList');
             gamePlayerList.innerHTML = data.players.map((p, idx) => {
-                const isTurn = data.status === 'drawing' && (idx === (data.turnIndex % data.players.length));
+                const hasSentClueThisRound = isClueMode && cluesArr.some(c => c.playerId === p.id && c.round === currentRoundNum);
+                const isTurn = data.status === 'drawing' && (isClueMode ? !hasSentClueThisRound : (idx === (data.turnIndex % data.players.length)));
                 const hasVoted = data.votes && data.votes[p.id];
                 const score = p.score || 0;
                 const delta = (data.status === 'result' && data.lastScoreDeltas) ? (data.lastScoreDeltas[p.id] || 0) : 0;
-                const turnLabel = isClueMode ? 'กำลังพิมพ์คำใบ้...' : 'กำลังวาดเส้น...';
+                const turnLabel = isClueMode ? 'รอพิมพ์คำใบ้...' : 'กำลังวาดเส้น...';
                 return `
                     <div class="p-2.5 rounded-xl border ${isTurn ? 'active-turn bg-amber-500/10 border-amber-500' : 'bg-slate-800/60 border-slate-700/60'} flex items-center justify-between gap-2 transition">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -1552,11 +1597,11 @@
                             </div>
                             <div class="truncate">
                                 <div class="text-sm font-medium truncate">${p.name} ${p.id === myId ? '<span class="text-xs text-indigo-400">(คุณ)</span>' : ''}</div>
-                                ${isTurn ? `<div class="text-[10px] text-amber-400 font-semibold">${turnLabel}</div>` : ''}
+                                ${isTurn ? `<div class="text-[10px] text-amber-400 font-semibold">${turnLabel}</div>` : (isClueMode && data.status === 'drawing' && hasSentClueThisRound ? `<div class="text-[10px] text-emerald-400 font-semibold">ส่งคำใบ้แล้ว ✓</div>` : '')}
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            ${data.status === 'voting' && hasVoted ? '<i class="fa-solid fa-check text-emerald-400 text-xs"></i>' : ''}
+                            ${(data.status === 'voting' && hasVoted) || (isClueMode && data.status === 'drawing' && hasSentClueThisRound) ? '<i class="fa-solid fa-check text-emerald-400 text-xs"></i>' : ''}
                             <span class="px-2 py-0.5 rounded-lg bg-slate-900/80 border border-slate-600/60 text-xs font-bold text-amber-300">
                                 ${score} คะแนน${delta > 0 ? ` <span class="text-emerald-400">(+${delta})</span>` : ''}
                             </span>
@@ -1567,7 +1612,8 @@
 
             // Status & Overlays
             document.getElementById('roundBadge').textContent = `รอบ ${Math.min(data.round, data.maxRounds)}/${data.maxRounds}`;
-            const isMyTurn = data.status === 'drawing' && activePlayer && activePlayer.id === myId;
+            const myClueSentThisRound = isClueMode && cluesArr.some(c => c.playerId === myId && c.round === currentRoundNum);
+            const isMyTurn = data.status === 'drawing' && (isClueMode ? !myClueSentThisRound : (activePlayer && activePlayer.id === myId));
 
             const canvasBoardContainer = document.getElementById('canvasBoardContainer');
             const clueBoardContainer = document.getElementById('clueBoardContainer');
@@ -1590,7 +1636,7 @@
                 const clueFeed = document.getElementById('clueFeed');
                 const clueInputBar = document.getElementById('clueInputBar');
                 const clueTurnHint = document.getElementById('clueTurnHint');
-                const clues = Array.isArray(data.clues) ? data.clues : [];
+                const clues = cluesArr;
                 if (clueFeed) {
                     clueFeed.innerHTML = clues.length
                         ? clues.map(c => `
@@ -1611,20 +1657,21 @@
                     clueFeed.scrollTop = clueFeed.scrollHeight;
                 }
                 if (clueInputBar) {
-                    const showClueInput = data.status === 'drawing' && isMyTurn;
+                    const showClueInput = data.status === 'drawing' && !myClueSentThisRound;
                     clueInputBar.classList.toggle('hidden', !showClueInput);
                     clueInputBar.style.display = showClueInput ? 'flex' : 'none';
                 }
                 if (clueTurnHint) {
+                    const sentCount = new Set(clues.filter(c => c.round === currentRoundNum).map(c => c.playerId)).size;
                     clueTurnHint.textContent = data.status === 'drawing'
-                        ? (isMyTurn ? 'ถึงตาคุณพิมพ์คำใบ้แล้ว!' : `กำลังรอ ${activePlayer?.name || ''} พิมพ์...`)
+                        ? (myClueSentThisRound ? `ส่งคำใบ้แล้ว! รอเพื่อนคนอื่น (${sentCount}/${data.players.length})` : `ใครพิมพ์ก่อนก็ได้! (${sentCount}/${data.players.length})`)
                         : 'จบรอบพิมพ์คำใบ้แล้ว';
                 }
             }
             
             document.getElementById('turnStatusText').textContent = 
                 data.status === 'drawing'
-                    ? (isMyTurn ? (isClueMode ? "ตาของคุณแล้ว! พิมพ์คำใบ้" : "ตาของคุณแล้ว! ลาก 1 เส้น") : `ตาของ ${activePlayer?.name || ''}`)
+                    ? (isClueMode ? (myClueSentThisRound ? "ส่งคำใบ้แล้ว รอเพื่อน..." : "ใครพิมพ์ก่อนก็ได้!") : (isMyTurn ? "ตาของคุณแล้ว! ลาก 1 เส้น" : `ตาของ ${activePlayer?.name || ''}`))
                     : data.status === 'voting' ? "กำลังโหวตหาตัวปลอม" :
                 data.status === 'imposter_guess' ? "รอ Imposter ทายคำศัพท์" : "จบเกม";
             document.getElementById('canvasHint').textContent = isMyTurn 
@@ -2074,8 +2121,11 @@
 
         window.submitClue = function() {
             if (!localRoomData || localRoomData.status !== 'drawing' || localRoomData.gameMode !== 'clue') return;
-            const activePlayer = localRoomData.players[localRoomData.turnIndex % localRoomData.players.length];
-            if (!activePlayer || activePlayer.id !== myId) return;
+            const currentRound = localRoomData.round || 1;
+            const clues = Array.isArray(localRoomData.clues) ? localRoomData.clues : [];
+            if (clues.some(c => c.playerId === myId && c.round === currentRound)) {
+                return showToast("คุณส่งคำใบ้ในรอบนี้แล้วครับ", "info");
+            }
 
             const input = document.getElementById('clueInput');
             const text = input ? input.value.trim() : '';
