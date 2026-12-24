@@ -1808,7 +1808,9 @@
                 document.getElementById('resultSubtitle').textContent = isTie
                     ? 'ผลโหวตเสมอกัน ไม่มีใครถูกจับได้'
                     : (votedOutIsImposter ? 'ทีมวาดรูปเป็นฝ่ายชนะ!' : 'ทีมโหวตพลาด ตัวปลอมเป็นฝ่ายชนะ!');
-                document.getElementById('revealWord').textContent = data.word;
+                document.getElementById('revealWord').textContent = data.status === 'imposter_guess'
+                    ? '••••••• (รอเฉลยหลังทาย)'
+                    : data.word;
                 document.getElementById('revealImposter').textContent = imposterPlayers.length
                     ? imposterPlayers.map(p => p.name).join(', ')
                     : '-';
@@ -1838,7 +1840,7 @@
                 }
 
                 const btnPlayAgain = document.getElementById('btnPlayAgain');
-                if (btnPlayAgain) btnPlayAgain.classList.remove('hidden');
+                if (btnPlayAgain) btnPlayAgain.classList.toggle('hidden', data.status !== 'result');
             }
         }
 
