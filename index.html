@@ -862,6 +862,27 @@
             } else if (msg.type === 'play_again') {
                 if (senderId !== localRoomData.hostId) return;
                 executePlayAgain();
+            } else if (msg.type === 'transfer_host') {
+                if (senderId !== localRoomData.hostId) return;
+                const targetId = msg.targetId;
+                if (!targetId || targetId === senderId) return;
+                if (!localRoomData.players.some(p => p.id === targetId)) return;
+                localRoomData.hostId = targetId;
+                broadcastState();
+            } else if (msg.type === 'kick_player') {
+                if (senderId !== localRoomData.hostId) return;
+                const targetId = msg.targetId;
+                if (!targetId || targetId === senderId) return;
+                const targetConn = clientConns[targetId];
+                if (targetConn && targetConn.open) {
+                    targetConn.send({ type: 'kicked' });
+                    setTimeout(() => {
+                        try { targetConn.close(); } catch (e) {}
+                    }, 150);
+                }
+                delete clientConns[targetId];
+                localRoomData.players = localRoomData.players.filter(p => p.id !== targetId);
+                broadcastState();
             }
         }
 
@@ -1140,9 +1161,15 @@
         };
 
         window.kickPlayer = function(targetId) {
-            if (!isHost || !localRoomData || targetId === myId) return;
+            if (!localRoomData || localRoomData.hostId !== myId || targetId === myId) return;
             const targetPlayer = localRoomData.players.find(p => p.id === targetId);
             if (!targetPlayer) return;
+
+            if (!isHost && hostConn && hostConn.open) {
+                hostConn.send({ type: 'kick_player', targetId: targetId });
+                showToast(`เตะ ${targetPlayer.name} ออกจากห้องแล้ว`, "info");
+                return;
+            }
 
             const targetConn = clientConns[targetId];
             if (targetConn && targetConn.open) {
@@ -1162,6 +1189,12 @@
             if (!localRoomData || localRoomData.hostId !== myId || targetId === myId) return;
             const targetPlayer = localRoomData.players.find(p => p.id === targetId);
             if (!targetPlayer) return;
+
+            if (!isHost && hostConn && hostConn.open) {
+                hostConn.send({ type: 'transfer_host', targetId: targetId });
+                showToast(`โอนสิทธิ์หัวหน้าห้องให้ ${targetPlayer.name} แล้ว`, "success");
+                return;
+            }
 
             localRoomData.hostId = targetId;
             showToast(`โอนสิทธิ์หัวหน้าห้องให้ ${targetPlayer.name} แล้ว`, "success");
